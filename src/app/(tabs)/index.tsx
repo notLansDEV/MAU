@@ -1,7 +1,9 @@
 import { Image } from "expo-image";
-import { Clock, Dices, Menu, Package, Search, Users } from "lucide-react-native";
+import { Clock, Dices, Menu, Package, Search, Users, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -89,6 +91,18 @@ export default function DiscoverScreen() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<Category>("All Ulam");
   const [featuredDish, setFeaturedDish] = useState<Dish>(DISHES[0]);
+  const [randomModalVisible, setRandomModalVisible] = useState(false);
+  const [randomPick, setRandomPick] = useState<Dish>(DISHES[0]);
+  const [isSpinning, setIsSpinning] = useState(false);
+  const spinValue = useMemo(() => new Animated.Value(0), []);
+  const spinRotate = useMemo(
+    () =>
+      spinValue.interpolate({
+        inputRange: [0, 1],
+        outputRange: ["0deg", "720deg"],
+      }),
+    [spinValue],
+  );
 
   const filteredDishes = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -105,15 +119,50 @@ export default function DiscoverScreen() {
     });
   }, [activeCategory, query]);
 
-  const randomizeDish = () => {
+  const pickRandomDish = () => {
     const pool = filteredDishes.length > 0 ? filteredDishes : DISHES;
     const nextDish = pool[Math.floor(Math.random() * pool.length)];
     setFeaturedDish(nextDish);
+    setRandomPick(nextDish);
+    return nextDish;
+  };
+
+  const openRandomizer = () => {
+    pickRandomDish();
+    setRandomModalVisible(true);
+  };
+
+  const spinAgain = () => {
+    if (isSpinning) return;
+
+    setIsSpinning(true);
+    spinValue.setValue(0);
+
+    Animated.timing(spinValue, {
+      toValue: 1,
+      duration: 900,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      const pool = filteredDishes.length > 0 ? filteredDishes : DISHES;
+      let nextDish = pool[Math.floor(Math.random() * pool.length)];
+      if (pool.length > 1) {
+        let attempts = 0;
+        while (nextDish.id === randomPick.id && attempts < 5) {
+          nextDish = pool[Math.floor(Math.random() * pool.length)];
+          attempts += 1;
+        }
+      }
+      setFeaturedDish(nextDish);
+      setRandomPick(nextDish);
+      setIsSpinning(false);
+    });
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <ScrollView
+    <>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
@@ -165,7 +214,7 @@ export default function DiscoverScreen() {
             accessibilityRole="button"
             accessibilityLabel="Randomize dish"
             style={styles.diceButton}
-            onPress={randomizeDish}
+            onPress={openRandomizer}
           >
             <Dices color={Colors.white} size={28} strokeWidth={2.2} />
           </Pressable>
@@ -234,7 +283,7 @@ export default function DiscoverScreen() {
                         styles.pantryBadgeTextComplete,
                     ]}
                   >
-                    {dish.pantryHave}/{dish.pantryTotal}
+                    {dish.pantryHave}/{dish.pantryTotal} in stock
                   </Text>
                 </View>
               </View>
@@ -261,8 +310,108 @@ export default function DiscoverScreen() {
             </View>
           ))}
         </View>
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
+
+      {randomModalVisible ? (
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setRandomModalVisible(false)}
+          />
+          <View style={styles.modalCard}>
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <View style={styles.modalTopBar}>
+                <View style={styles.modalHeading}>
+                  <View style={styles.modalTitleRow}>
+                    <Dices color={Colors.primary} size={20} />
+                    <Text style={styles.modalTitle}>Mau&apos;s pick</Text>
+                  </View>
+                  <Text style={styles.modalSubtitle}>
+                    Match to your budget &amp; pantry
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close randomizer"
+                  onPress={() => setRandomModalVisible(false)}
+                  style={styles.modalCloseButton}
+                  hitSlop={8}
+                >
+                  <X color={Colors.text} size={22} />
+                </Pressable>
+              </View>
+
+              <View style={styles.modalImageWrap}>
+                <Image
+                  source={{ uri: randomPick.image }}
+                  style={styles.modalImage}
+                  contentFit="cover"
+                />
+                {isSpinning ? (
+                  <View style={styles.spinOverlay}>
+                    <Animated.View
+                      style={{
+                        transform: [{ rotate: spinRotate }],
+                      }}
+                    >
+                      <Dices color={Colors.white} size={56} strokeWidth={2.2} />
+                    </Animated.View>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.modalBody}>
+                <View style={styles.modalDishHeader}>
+                  <Text style={styles.modalDishTitle}>{randomPick.title}</Text>
+                  <Text style={styles.modalDishPrice}>₱{randomPick.price}</Text>
+                </View>
+
+                <View style={styles.modalMetaRow}>
+                  <View style={styles.metaItem}>
+                    <Clock color={Colors.secondary} size={15} />
+                    <Text style={styles.metaText}>
+                      {randomPick.minutes} min to cook
+                    </Text>
+                  </View>
+                  <View style={styles.metaItem}>
+                    <Users color={Colors.secondary} size={15} />
+                    <Text style={styles.metaText}>{randomPick.servings} servings</Text>
+                  </View>
+                  <View style={styles.modalCategoryBadge}>
+                    <Text style={styles.metaBadgeText}>{randomPick.category}</Text>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.modalActions}>
+                <View style={styles.modalActionRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[styles.spinAgainButton, isSpinning && styles.buttonDisabled]}
+                    onPress={spinAgain}
+                    disabled={isSpinning}
+                  >
+                    <Dices color={Colors.primary} size={18} />
+                    <Text style={styles.spinAgainText}>
+                      {isSpinning ? "Spinning..." : "Spin again"}
+                    </Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" style={styles.cookTodayButton}>
+                    <Text style={styles.cookTodayText}>Cook today</Text>
+                  </Pressable>
+                </View>
+                <Pressable accessibilityRole="button" style={styles.viewRecipeButton}>
+                  <Text style={styles.viewRecipeText}>
+                    View Full Recipe &amp; Ingredients
+                  </Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -538,5 +687,162 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     color: Colors.primary,
+  },
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: "center",
+    padding: 20,
+    zIndex: 1000,
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0, 0, 0, 0.45)",
+  },
+  modalCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 24,
+    overflow: "hidden",
+    maxWidth: 520,
+    width: "100%",
+    alignSelf: "center",
+    maxHeight: "90%",
+    elevation: 8,
+  },
+  modalTopBar: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    padding: 18,
+    paddingBottom: 14,
+    gap: 12,
+  },
+  modalHeading: {
+    flex: 1,
+  },
+  modalTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginTop: 4,
+  },
+  modalCloseButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalImageWrap: {
+    position: "relative",
+  },
+  modalImage: {
+    width: "100%",
+    height: 220,
+    backgroundColor: "#E8EFEF",
+  },
+  spinOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0, 81, 87, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalBody: {
+    padding: 18,
+  },
+  modalDishHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  modalDishTitle: {
+    flex: 1,
+    fontSize: 24,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  modalDishPrice: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: Colors.tertiary,
+  },
+  modalMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 14,
+  },
+  modalCategoryBadge: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  modalActions: {
+    padding: 18,
+    paddingTop: 0,
+    gap: 10,
+  },
+  modalActionRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  spinAgainButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.white,
+  },
+  spinAgainText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+  cookTodayButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.primary,
+  },
+  cookTodayText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.white,
+  },
+  viewRecipeButton: {
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  viewRecipeText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.secondary,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
 });
