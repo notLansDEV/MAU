@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { Clock, Dices, Menu, Package, Search, Users, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
@@ -14,78 +15,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
+import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
 
-type Category = "All Ulam" | "Swak P150" | "Pantry Match";
-
-type Dish = {
-  id: string;
-  title: string;
-  price: number;
-  description: string;
-  minutes: number;
-  servings: number;
-  category: "Ulam" | "Swak P150" | "Pantry Match";
-  image: string;
-  pantryHave: number;
-  pantryTotal: number;
-};
-
-const CATEGORIES: Category[] = ["All Ulam", "Swak P150", "Pantry Match"];
-
-const DISHES: Dish[] = [
-  {
-    id: "1",
-    title: "Chicken Adobo",
-    price: 180,
-    description: "Classic soy-vinegar braised chicken with garlic and peppercorns.",
-    minutes: 35,
-    servings: 4,
-    category: "Ulam",
-    image:
-      "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
-    pantryHave: 6,
-    pantryTotal: 6,
-  },
-  {
-    id: "2",
-    title: "Ginisang Monggo",
-    price: 120,
-    description: "Hearty mung bean stew with leafy greens and savory aromatics.",
-    minutes: 40,
-    servings: 4,
-    category: "Swak P150",
-    image:
-      "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80",
-    pantryHave: 5,
-    pantryTotal: 7,
-  },
-  {
-    id: "3",
-    title: "Tokwat Baboy",
-    price: 145,
-    description: "Crispy tofu and pork bites tossed in a tangy soy-vinegar sauce.",
-    minutes: 25,
-    servings: 3,
-    category: "Pantry Match",
-    image:
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
-    pantryHave: 6,
-    pantryTotal: 6,
-  },
-  {
-    id: "4",
-    title: "Pinakbet",
-    price: 130,
-    description: "Mixed local vegetables simmered in savory shrimp paste.",
-    minutes: 30,
-    servings: 4,
-    category: "Swak P150",
-    image:
-      "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80",
-    pantryHave: 4,
-    pantryTotal: 8,
-  },
-];
+// Dish data is shared from @/data/dishes
 
 export default function DiscoverScreen() {
   const [query, setQuery] = useState("");
@@ -255,7 +187,13 @@ export default function DiscoverScreen() {
 
         <View style={styles.cards}>
           {filteredDishes.map((dish) => (
-            <View key={dish.id} style={styles.card}>
+            <Pressable
+              key={dish.id}
+              style={styles.card}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${dish.title}`}
+              onPress={() => router.push(`/dish/${dish.id}`)}
+            >
               <View style={styles.imageWrap}>
                 <Image
                   source={{ uri: dish.image }}
@@ -307,7 +245,7 @@ export default function DiscoverScreen() {
                   </View>
                 </View>
               </View>
-            </View>
+            </Pressable>
           ))}
         </View>
         </ScrollView>
@@ -397,11 +335,25 @@ export default function DiscoverScreen() {
                       {isSpinning ? "Spinning..." : "Spin again"}
                     </Text>
                   </Pressable>
-                  <Pressable accessibilityRole="button" style={styles.cookTodayButton}>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.cookTodayButton}
+                    onPress={() => {
+                      setRandomModalVisible(false);
+                      router.push(`/dish/${randomPick.id}`);
+                    }}
+                  >
                     <Text style={styles.cookTodayText}>Cook today</Text>
                   </Pressable>
                 </View>
-                <Pressable accessibilityRole="button" style={styles.viewRecipeButton}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.viewRecipeButton}
+                  onPress={() => {
+                    setRandomModalVisible(false);
+                    router.push(`/dish/${randomPick.id}`);
+                  }}
+                >
                   <Text style={styles.viewRecipeText}>
                     View Full Recipe &amp; Ingredients
                   </Text>

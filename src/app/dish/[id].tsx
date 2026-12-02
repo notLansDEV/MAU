@@ -1,0 +1,513 @@
+import { Image } from "expo-image";
+import { router, useLocalSearchParams } from "expo-router";
+import {
+  ChefHat,
+  ChevronLeft,
+  Clock,
+  Minus,
+  Pencil,
+  Plus,
+  ShoppingBasket,
+  Users,
+} from "lucide-react-native";
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Colors } from "@/constants/colors";
+import { getDishById } from "@/data/dishes";
+
+type DetailTab = "Ingredients" | "Steps";
+
+export default function DishDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const dish = useMemo(() => getDishById(typeof id === "string" ? id : ""), [id]);
+  const [activeTab, setActiveTab] = useState<DetailTab>("Ingredients");
+  const [servings, setServings] = useState(dish?.servings ?? 1);
+  const insets = useSafeAreaInsets();
+
+  if (!dish) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <View style={styles.container}>
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <ChevronLeft color={Colors.text} size={24} />
+          </Pressable>
+          <Text style={styles.notFound}>Dish not found.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <View style={styles.navBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={styles.backButton}
+          onPress={() => router.back()}
+          hitSlop={8}
+        >
+          <ChevronLeft color={Colors.text} size={24} />
+        </Pressable>
+        <Text style={styles.navTitle} numberOfLines={1}>
+          {dish.title}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${dish.title}`}
+          style={styles.backButton}
+          onPress={() => router.push("/(tabs)/create")}
+        >
+          <Pencil color={Colors.primary} size={20} />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topCard}>
+          <Image source={{ uri: dish.image }} style={styles.coverImage} contentFit="cover" />
+          <View style={styles.topCardBody}>
+            <View style={styles.titleRow}>
+              <Text style={styles.dishTitle}>{dish.title}</Text>
+              <Text style={styles.dishPrice}>₱{dish.price}</Text>
+            </View>
+
+            <View style={styles.metaRow}>
+              <View style={styles.metaPill}>
+                <Clock color={Colors.secondary} size={14} />
+                <Text style={styles.metaPillText}>{dish.minutes} min cook</Text>
+              </View>
+              <View style={styles.metaPill}>
+                <Clock color={Colors.secondary} size={14} />
+                <Text style={styles.metaPillText}>{dish.prepMinutes} min prep</Text>
+              </View>
+              <View style={styles.metaPill}>
+                <Text style={styles.metaPillText}>{dish.category}</Text>
+              </View>
+            </View>
+
+            <View style={styles.servingsRow}>
+              <View style={styles.servingsLabel}>
+                <Users color={Colors.secondary} size={16} />
+                <Text style={styles.servingsText}>Servings</Text>
+              </View>
+              <View style={styles.servingsControl}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease servings"
+                  style={styles.servingsButton}
+                  onPress={() => setServings((value) => Math.max(1, value - 1))}
+                >
+                  <Minus color={Colors.primary} size={16} />
+                </Pressable>
+                <TextInput
+                  accessibilityLabel="Servings count"
+                  style={styles.servingsValue}
+                  value={servings === 0 ? "" : String(servings)}
+                  onChangeText={(text) => {
+                    const digits = text.replace(/[^0-9]/g, "");
+                    if (digits === "") {
+                      setServings(0);
+                      return;
+                    }
+                    const next = Math.min(99, parseInt(digits, 10));
+                    setServings(next);
+                  }}
+                  onBlur={() => {
+                    setServings((value) => (value < 1 ? 1 : value));
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  selectTextOnFocus
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Increase servings"
+                  style={styles.servingsButton}
+                  onPress={() => setServings((value) => Math.min(99, value + 1))}
+                >
+                  <Plus color={Colors.primary} size={16} />
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.tabRow}>
+          {(["Ingredients", "Steps"] as DetailTab[]).map((tab) => {
+            const active = tab === activeTab;
+            const label = tab === "Steps" ? `Steps (${dish.steps.length})` : tab;
+            return (
+              <Pressable
+                key={tab}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.tabButton, active && styles.tabButtonActive]}
+                onPress={() => setActiveTab(tab)}
+              >
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {activeTab === "Ingredients" ? (
+          <View style={styles.listSection}>
+            {dish.ingredients.map((ingredient) => (
+              <View key={ingredient.id} style={styles.ingredientCard}>
+                <View style={styles.ingredientMain}>
+                  <Text style={styles.ingredientName}>{ingredient.name}</Text>
+                  <Text style={styles.ingredientMeta}>
+                    {ingredient.amount}
+                    {ingredient.pieces ? ` · ${ingredient.pieces}` : ""}
+                  </Text>
+                  <Text style={styles.ingredientPrice}>₱{ingredient.price}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.stockBadge,
+                    ingredient.inStock ? styles.inStockBadge : styles.toBuyBadge,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.stockBadgeText,
+                      ingredient.inStock ? styles.inStockText : styles.toBuyText,
+                    ]}
+                  >
+                    {ingredient.inStock ? "In Stock" : "To Buy"}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.listSection}>
+            {dish.steps.map((step, index) => (
+              <View key={`${dish.id}-step-${index}`} style={styles.stepCard}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>{index + 1}</Text>
+                </View>
+                <Text style={styles.stepText}>{step}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+      </ScrollView>
+
+      <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <Pressable accessibilityRole="button" style={styles.primaryButton}>
+          <ChefHat color={Colors.white} size={18} />
+          <Text style={styles.primaryButtonText}>Lets cook</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" style={styles.secondaryButton}>
+          <ShoppingBasket color={Colors.primary} size={18} />
+          <Text style={styles.secondaryButtonText}>Add Missing to Palengke</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+  },
+  container: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  navBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 18,
+    fontWeight: "700",
+    color: Colors.text,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingBottom: 28,
+  },
+  notFound: {
+    marginTop: 24,
+    fontSize: 16,
+    color: Colors.textMuted,
+  },
+  topCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: "hidden",
+  },
+  coverImage: {
+    width: "100%",
+    height: 240,
+    backgroundColor: "#E8EFEF",
+  },
+  topCardBody: {
+    padding: 16,
+  },
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    alignItems: "flex-start",
+  },
+  dishTitle: {
+    flex: 1,
+    fontSize: 24,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  dishPrice: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: Colors.tertiary,
+  },
+  metaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 14,
+  },
+  metaPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  metaPillText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.text,
+  },
+  servingsRow: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  servingsLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  servingsText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: Colors.text,
+  },
+  servingsControl: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  servingsButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  servingsValue: {
+    minWidth: 32,
+    textAlign: "center",
+    fontSize: 18,
+    fontWeight: "700",
+    color: Colors.text,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  tabRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 14,
+  },
+  tabButton: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabButtonActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.text,
+  },
+  tabTextActive: {
+    color: Colors.white,
+  },
+  listSection: {
+    gap: 10,
+  },
+  ingredientCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    padding: 14,
+  },
+  ingredientMain: {
+    flex: 1,
+  },
+  ingredientName: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.text,
+  },
+  ingredientMeta: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginTop: 4,
+  },
+  ingredientPrice: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.tertiary,
+    marginTop: 6,
+  },
+  stockBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  inStockBadge: {
+    backgroundColor: "#E6F2F2",
+    borderColor: "#BFDCDD",
+  },
+  toBuyBadge: {
+    backgroundColor: "#FFF7ED",
+    borderColor: "#F0DEC8",
+  },
+  stockBadgeText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  inStockText: {
+    color: Colors.primary,
+  },
+  toBuyText: {
+    color: Colors.secondary,
+  },
+  stepCard: {
+    flexDirection: "row",
+    gap: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    padding: 14,
+  },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  stepNumberText: {
+    color: Colors.white,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  stepText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 21,
+    color: Colors.text,
+  },
+  actions: {
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  primaryButton: {
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: Colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  primaryButtonText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.white,
+  },
+  secondaryButton: {
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  secondaryButtonText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+});
