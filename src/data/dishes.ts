@@ -1,5 +1,6 @@
 export type Category = "All Ulam" | "Swak P150" | "Pantry Match";
 export type DishCategory = "Ulam" | "Swak P150" | "Pantry Match";
+export type MealSlot = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
 export type Ingredient = {
   id: string;
@@ -19,6 +20,7 @@ export type Dish = {
   prepMinutes: number;
   servings: number;
   category: DishCategory;
+  mealTypes: MealSlot[];
   image: string;
   pantryHave: number;
   pantryTotal: number;
@@ -38,6 +40,7 @@ export const DISHES: Dish[] = [
     prepMinutes: 10,
     servings: 4,
     category: "Ulam",
+    mealTypes: ["Breakfast", "Lunch", "Dinner"],
     image:
       "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
     pantryHave: 6,
@@ -66,6 +69,7 @@ export const DISHES: Dish[] = [
     prepMinutes: 10,
     servings: 4,
     category: "Swak P150",
+    mealTypes: ["Lunch", "Dinner"],
     image:
       "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80",
     pantryHave: 5,
@@ -95,6 +99,7 @@ export const DISHES: Dish[] = [
     prepMinutes: 15,
     servings: 3,
     category: "Pantry Match",
+    mealTypes: ["Lunch", "Dinner"],
     image:
       "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
     pantryHave: 6,
@@ -123,6 +128,7 @@ export const DISHES: Dish[] = [
     prepMinutes: 15,
     servings: 4,
     category: "Swak P150",
+    mealTypes: ["Lunch", "Dinner"],
     image:
       "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80",
     pantryHave: 4,
@@ -142,6 +148,33 @@ export const DISHES: Dish[] = [
       "Add shrimp paste and a small amount of water.",
       "Layer in squash, eggplant, sitaw, okra, and ampalaya.",
       "Cover and simmer until vegetables are tender but not mushy.",
+    ],
+  },
+  {
+    id: "5",
+    title: "Turon",
+    price: 60,
+    description: "Crispy banana spring rolls with caramelized sugar.",
+    minutes: 10,
+    prepMinutes: 10,
+    servings: 4,
+    category: "Swak P150",
+    mealTypes: ["Merienda"],
+    image:
+      "https://images.unsplash.com/photo-1505253758473-96b7015fcd40?auto=format&fit=crop&w=900&q=80",
+    pantryHave: 4,
+    pantryTotal: 4,
+    ingredients: [
+      { id: "5-1", name: "Saba Banana", amount: "400 g", pieces: "4 pcs", price: 30, inStock: true },
+      { id: "5-2", name: "Lumpia Wrapper", amount: "200 g", pieces: "8 pcs", price: 20, inStock: true },
+      { id: "5-3", name: "Brown Sugar", amount: "50 g", price: 5, inStock: true },
+      { id: "5-4", name: "Cooking Oil", amount: "250 ml", price: 5, inStock: true },
+    ],
+    steps: [
+      "Slice bananas and coat with brown sugar.",
+      "Wrap bananas in lumpia wrappers.",
+      "Fry until golden and caramelized.",
+      "Drain excess oil and serve warm.",
     ],
   },
 ];

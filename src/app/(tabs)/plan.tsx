@@ -1,10 +1,30 @@
 import { Image } from "expo-image";
-import { ArrowLeftRight, Menu, Plus, ShoppingBasket } from "lucide-react-native";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ArrowLeftRight,
+  Check,
+  Dices,
+  Menu,
+  Plus,
+  Search,
+  ShoppingBasket,
+  X,
+} from "lucide-react-native";
+import { useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
+import { CATEGORIES, DISHES, type Category } from "@/data/dishes";
 
 type MealType = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
@@ -156,6 +176,21 @@ function mealMeta(meal: PlannedMeal) {
 export default function PlanScreen() {
   const [selectedDayKey, setSelectedDayKey] = useState("mon");
   const selectedDay = WEEK_PLANS.find((day) => day.key === selectedDayKey) ?? WEEK_PLANS[0];
+  const [swapVisible, setSwapVisible] = useState(false);
+  const [swapMeal, setSwapMeal] = useState<PlannedMeal | null>(null);
+  const [swapSearch, setSwapSearch] = useState("");
+  const [swapCategory, setSwapCategory] = useState<Category>("All Ulam");
+  const [selectedSwapDishId, setSelectedSwapDishId] = useState<string | null>(null);
+  const swapAnim = useMemo(() => new Animated.Value(0), []);
+  const dragY = useMemo(() => new Animated.Value(0), []);
+  const swapTranslate = useMemo(
+    () =>
+      swapAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [700, 0],
+      }),
+    [swapAnim],
+  );
 
   const meals = useMemo(() => {
     if (selectedDay.meals.length > 0) return selectedDay.meals;
@@ -171,6 +206,95 @@ export default function PlanScreen() {
       empty: meal === "Merienda",
     }));
   }, [selectedDay]);
+
+  const swapOptions = useMemo(() => {
+    const normalized = swapSearch.trim().toLowerCase();
+    return DISHES.filter((dish) => {
+      const matchesMeal =
+        swapMeal?.meal === "Merienda"
+          ? dish.mealTypes.includes("Merienda")
+          : !dish.mealTypes.includes("Merienda");
+      const matchesCategory = swapCategory === "All Ulam" || dish.category === swapCategory;
+      const matchesSearch =
+        normalized.length === 0 ||
+        dish.title.toLowerCase().includes(normalized) ||
+        dish.description.toLowerCase().includes(normalized);
+      return matchesMeal && matchesCategory && matchesSearch;
+    });
+  }, [swapCategory, swapMeal, swapSearch]);
+
+  const openSwapModal = (meal: PlannedMeal) => {
+    setSwapMeal(meal);
+    setSwapSearch("");
+    setSwapCategory("All Ulam");
+    setSelectedSwapDishId(null);
+    setSwapVisible(true);
+    swapAnim.setValue(0);
+    dragY.setValue(0);
+    Animated.timing(swapAnim, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeSwapModal = () => {
+    Animated.parallel([
+      Animated.timing(swapAnim, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(dragY, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) setSwapVisible(false);
+    });
+  };
+
+  const sheetPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          gestureState.dy > 6 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+        onPanResponderMove: (_, gestureState) => {
+          if (gestureState.dy > 0) {
+            dragY.setValue(gestureState.dy);
+          }
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (gestureState.dy > 120 || gestureState.vy > 1.2) {
+            Animated.timing(dragY, {
+              toValue: 700,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => {
+              dragY.setValue(0);
+              setSwapVisible(false);
+            });
+            return;
+          }
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [dragY],
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -286,6 +410,7 @@ export default function PlanScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={meal.empty ? `Pick ${meal.meal}` : `Swap ${meal.title}`}
                     style={styles.trailingButton}
+                    onPress={() => openSwapModal(meal)}
                   >
                     {meal.empty ? (
                       <Plus color={Colors.primary} size={20} />
@@ -299,6 +424,131 @@ export default function PlanScreen() {
           })}
         </View>
       </View>
+
+      {swapVisible && swapMeal ? (
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={closeSwapModal} />
+          <Animated.View
+            style={[
+              styles.swapSheet,
+              { transform: [{ translateY: swapTranslate }, { translateY: dragY }] },
+            ]}
+          >
+            <View style={styles.dragHandleArea} {...sheetPanResponder.panHandlers}>
+              <View style={styles.dragHandle} />
+            </View>
+            <View style={styles.swapHeader} {...sheetPanResponder.panHandlers}>
+              <View style={styles.swapHeaderText}>
+                <Text style={styles.swapTitle}>Swap {swapMeal.meal}</Text>
+                <Text style={styles.swapSubtitle}>
+                  {selectedDay.label}, {selectedDay.date}
+                </Text>
+                <Text style={styles.swapReplacing}>
+                  Replacing {swapMeal.empty ? "No dish planned" : swapMeal.title}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close swap modal"
+                style={styles.closeButton}
+                onPress={closeSwapModal}
+              >
+                <X color={Colors.text} size={20} />
+              </Pressable>
+            </View>
+
+            <View style={styles.swapSearchBar}>
+              <Search color={Colors.textMuted} size={18} />
+              <TextInput
+                value={swapSearch}
+                onChangeText={setSwapSearch}
+                placeholder="Search dishes"
+                placeholderTextColor={Colors.textMuted}
+                style={styles.swapSearchInput}
+              />
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.swapCategoryRow}
+            >
+              {CATEGORIES.map((category) => {
+                const active = category === swapCategory;
+                return (
+                  <Pressable
+                    key={category}
+                    accessibilityRole="button"
+                    onPress={() => setSwapCategory(category)}
+                    style={[styles.swapCategoryChip, active && styles.swapCategoryChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.swapCategoryText,
+                        active && styles.swapCategoryTextActive,
+                      ]}
+                    >
+                      {category}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView style={styles.swapList} showsVerticalScrollIndicator={false}>
+              {swapOptions.map((dish) => {
+                const selected = selectedSwapDishId === dish.id;
+                return (
+                  <Pressable
+                    key={dish.id}
+                    accessibilityRole="button"
+                    style={[styles.swapOption, selected && styles.swapOptionSelected]}
+                    onPress={() => setSelectedSwapDishId(dish.id)}
+                  >
+                    <Image source={{ uri: dish.image }} style={styles.swapOptionImage} contentFit="cover" />
+                    <View style={styles.swapOptionContent}>
+                      <Text style={styles.swapOptionTitle} numberOfLines={1}>
+                        {dish.title}
+                      </Text>
+                      <Text style={styles.swapOptionMeta}>
+                        ₱{dish.price} · {dish.prepMinutes + dish.minutes} mins
+                      </Text>
+                      <Text style={styles.swapOptionStock}>
+                        {dish.pantryHave}/{dish.pantryTotal} In Stock
+                      </Text>
+                    </View>
+                    <View style={[styles.radio, selected && styles.radioSelected]}>
+                      {selected ? <Check color={Colors.white} size={14} strokeWidth={3} /> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.swapActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.spinSecondaryButton}
+                onPress={() => {
+                  if (swapOptions.length === 0) return;
+                  const random = swapOptions[Math.floor(Math.random() * swapOptions.length)];
+                  setSelectedSwapDishId(random.id);
+                }}
+              >
+                <Dices color={Colors.primary} size={18} />
+                <Text style={styles.spinSecondaryText}>Spin</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.swapPrimaryButton}
+                onPress={closeSwapModal}
+              >
+                <Text style={styles.swapPrimaryText}>Swap {swapMeal.meal}</Text>
+              </Pressable>
+            </View>
+          </Animated.View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -534,5 +784,200 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     alignItems: "center",
     justifyContent: "center",
+  },
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: "flex-end",
+    zIndex: 1000,
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+  },
+  swapSheet: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 24,
+    maxHeight: "88%",
+  },
+  dragHandleArea: {
+    alignItems: "center",
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  dragHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: Colors.border,
+  },
+  swapHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 14,
+  },
+  swapHeaderText: {
+    flex: 1,
+  },
+  swapTitle: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  swapSubtitle: {
+    fontSize: 14,
+    color: Colors.textMuted,
+    marginTop: 4,
+  },
+  swapReplacing: {
+    fontSize: 13,
+    color: Colors.secondary,
+    fontWeight: "600",
+    marginTop: 4,
+  },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swapSearchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 46,
+  },
+  swapSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: Colors.text,
+    paddingVertical: 0,
+  },
+  swapCategoryRow: {
+    gap: 8,
+    paddingVertical: 12,
+  },
+  swapCategoryChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  swapCategoryChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  swapCategoryText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.text,
+  },
+  swapCategoryTextActive: {
+    color: Colors.white,
+  },
+  swapList: {
+    maxHeight: 320,
+  },
+  swapOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  swapOptionSelected: {
+    backgroundColor: "#F3F9F9",
+    marginHorizontal: -8,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  swapOptionImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    backgroundColor: "#E8EFEF",
+  },
+  swapOptionContent: {
+    flex: 1,
+  },
+  swapOptionTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.text,
+  },
+  swapOptionMeta: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  swapOptionStock: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.primary,
+    marginTop: 2,
+  },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  swapActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
+  },
+  spinSecondaryButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.white,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  spinSecondaryText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+  swapPrimaryButton: {
+    flex: 1.4,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swapPrimaryText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.white,
   },
 });
