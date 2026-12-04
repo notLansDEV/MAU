@@ -137,6 +137,7 @@ const DEFAULT_UNITS = ["pcs", "kg", "g", "pack", "bottle", "cup"];
 const STORAGE_OPTIONS: StorageLocation[] = ["Fridge", "Freezer", "Pantry", "Left Over"];
 const DETAIL_STORAGE_OPTIONS: StorageLocation[] = ["Fridge", "Left Over", "Pantry", "Other"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MARKET_SECTIONS = ["Gulay & Herbs", "Karne & Staples", "Isda & Seafoods", "Condiments"];
 
 function getAmountStep(unit: string) {
   switch (unit.toLowerCase()) {
@@ -223,9 +224,11 @@ function mapStorageToCategory(location: StorageLocation): Exclude<StockCategory,
 function SwipeToDelete({
   children,
   onDelete,
+  radius = 16,
 }: {
   children: ReactNode;
   onDelete: () => void;
+  radius?: number;
 }) {
   const translateX = useMemo(() => new Animated.Value(0), []);
   const panResponder = useMemo(
@@ -265,7 +268,7 @@ function SwipeToDelete({
 
   return (
     <View>
-      <View style={swipeStyles.deleteBg}>
+      <View style={[swipeStyles.deleteBg, { borderRadius: radius }]}>
         <Text style={swipeStyles.deleteText}>Delete</Text>
         <Text style={swipeStyles.deleteText}>Delete</Text>
       </View>
@@ -312,6 +315,7 @@ export default function PantryScreen() {
   const [reopenUnitModal, setReopenUnitModal] = useState(false);
   const [reopenAddStockOnUnitClose, setReopenAddStockOnUnitClose] = useState(false);
   const [reopenDetailUnitModal, setReopenDetailUnitModal] = useState(false);
+  const [reopenPalengkeUnitModal, setReopenPalengkeUnitModal] = useState(false);
 
   const [selectedStock, setSelectedStock] = useState<StockItem | null>(null);
   const [detailVisible, setDetailVisible] = useState(false);
@@ -331,6 +335,16 @@ export default function PantryScreen() {
   const [imageDraft, setImageDraft] = useState("");
   const [detailUnitModalVisible, setDetailUnitModalVisible] = useState(false);
 
+  const [addPalengkeVisible, setAddPalengkeVisible] = useState(false);
+  const [editingPalengkeId, setEditingPalengkeId] = useState<string | null>(null);
+  const [palengkeName, setPalengkeName] = useState("");
+  const [palengkePrice, setPalengkePrice] = useState("");
+  const [palengkeUnit, setPalengkeUnit] = useState("pcs");
+  const [palengkeQty, setPalengkeQty] = useState("1");
+  const [palengkeMarket, setPalengkeMarket] = useState("Gulay & Herbs");
+  const [palengkeNote, setPalengkeNote] = useState("");
+  const [palengkeUnitModalVisible, setPalengkeUnitModalVisible] = useState(false);
+
   const addStockAnim = useMemo(() => new Animated.Value(0), []);
   const addStockDragY = useMemo(() => new Animated.Value(0), []);
   const addStockTranslate = useMemo(
@@ -348,6 +362,18 @@ export default function PantryScreen() {
   const detailTranslate = useMemo(
     () => detailAnim.interpolate({ inputRange: [0, 1], outputRange: [700, 0] }),
     [detailAnim],
+  );
+  const addPalengkeAnim = useMemo(() => new Animated.Value(0), []);
+  const addPalengkeDragY = useMemo(() => new Animated.Value(0), []);
+  const addPalengkeTranslate = useMemo(
+    () => addPalengkeAnim.interpolate({ inputRange: [0, 1], outputRange: [700, 0] }),
+    [addPalengkeAnim],
+  );
+  const palengkeUnitAnim = useMemo(() => new Animated.Value(0), []);
+  const palengkeUnitDragY = useMemo(() => new Animated.Value(0), []);
+  const palengkeUnitTranslate = useMemo(
+    () => palengkeUnitAnim.interpolate({ inputRange: [0, 1], outputRange: [500, 0] }),
+    [palengkeUnitAnim],
   );
 
   useEffect(() => {
@@ -386,6 +412,30 @@ export default function PantryScreen() {
     }).start();
   }, [detailVisible, detailAnim, detailDragY]);
 
+  useEffect(() => {
+    if (!addPalengkeVisible) return;
+    addPalengkeAnim.setValue(0);
+    addPalengkeDragY.setValue(0);
+    Animated.timing(addPalengkeAnim, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [addPalengkeVisible, addPalengkeAnim, addPalengkeDragY]);
+
+  useEffect(() => {
+    if (!palengkeUnitModalVisible) return;
+    palengkeUnitAnim.setValue(0);
+    palengkeUnitDragY.setValue(0);
+    Animated.timing(palengkeUnitAnim, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [palengkeUnitModalVisible, palengkeUnitAnim, palengkeUnitDragY]);
+
   const filteredStock = useMemo(() => {
     if (stockCategory === "All") return stockItems;
     return stockItems.filter((item) => item.category === stockCategory);
@@ -419,6 +469,29 @@ export default function PantryScreen() {
     );
   };
 
+  const moveBoughtToPantry = () => {
+    const bought = palengkeItems.filter((item) => item.bought);
+    if (bought.length === 0) return;
+    setStockItems((current) => [
+      ...current,
+      ...bought.map((item) => ({
+        id: makeId(),
+        name: item.name,
+        status: "In Stock" as StockStatus,
+        count: 1,
+        unit: "pcs",
+        category: "Pantry" as const,
+        location: "Pantry" as StorageLocation,
+        expiry: "Dec 10, 2026",
+        image: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=300&q=80",
+        amount: 1,
+        amountUnit: "pcs",
+        plannedDish: item.forDish.replace(/^For\s+/i, "") || "Unassigned",
+      })),
+    ]);
+    setPalengkeItems((current) => current.filter((item) => !item.bought));
+  };
+
   const resetForm = () => {
     setStockName("");
     setStockUnit("pcs");
@@ -450,6 +523,175 @@ export default function PantryScreen() {
       if (finished) setAddStockVisible(false);
     });
   };
+
+  const resetPalengkeForm = () => {
+    setEditingPalengkeId(null);
+    setPalengkeName("");
+    setPalengkePrice("");
+    setPalengkeUnit("pcs");
+    setPalengkeQty("1");
+    setPalengkeMarket("Gulay & Herbs");
+    setPalengkeNote("");
+  };
+
+  const openAddPalengke = () => {
+    resetPalengkeForm();
+    setAddPalengkeVisible(true);
+  };
+
+  const openEditPalengke = (item: PalengkeItem) => {
+    setEditingPalengkeId(item.id);
+    setPalengkeName(item.name);
+    setPalengkePrice(String(item.price));
+    setPalengkeUnit("pcs");
+    setPalengkeQty("1");
+    setPalengkeMarket("Gulay & Herbs");
+    setPalengkeNote(item.forDish);
+    setAddPalengkeVisible(true);
+  };
+
+  const closeAddPalengke = () => {
+    Animated.parallel([
+      Animated.timing(addPalengkeAnim, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(addPalengkeDragY, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setAddPalengkeVisible(false);
+        setEditingPalengkeId(null);
+      }
+    });
+  };
+
+  const savePalengkeItem = () => {
+    const trimmed = palengkeName.trim();
+    if (!trimmed) return;
+    const price = Math.max(0, parseFloat(palengkePrice || "0") || 0);
+    if (editingPalengkeId) {
+      setPalengkeItems((current) =>
+        current.map((item) =>
+          item.id === editingPalengkeId
+            ? { ...item, name: trimmed, price, forDish: palengkeNote.trim() || "For general stock" }
+            : item,
+        ),
+      );
+    } else {
+      setPalengkeItems((current) => [
+        ...current,
+        {
+          id: makeId(),
+          name: trimmed,
+          price,
+          forDish: palengkeNote.trim() || "For general stock",
+          bought: false,
+        },
+      ]);
+    }
+    resetPalengkeForm();
+    closeAddPalengke();
+  };
+
+  const addPalengkePanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => {
+          if (g.dy > 0) addPalengkeDragY.setValue(g.dy);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 120 || g.vy > 1.2) {
+            Animated.timing(addPalengkeDragY, {
+              toValue: 800,
+              duration: 200,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }).start(() => {
+              setAddPalengkeVisible(false);
+              addPalengkeDragY.setValue(0);
+              addPalengkeAnim.setValue(0);
+            });
+            return;
+          }
+          Animated.spring(addPalengkeDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            tension: 80,
+            friction: 12,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(addPalengkeDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [addPalengkeAnim, addPalengkeDragY],
+  );
+
+  const closePalengkeUnitModal = () => {
+    Animated.parallel([
+      Animated.timing(palengkeUnitAnim, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(palengkeUnitDragY, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) setPalengkeUnitModalVisible(false);
+    });
+  };
+
+  const palengkeUnitPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => {
+          if (g.dy > 0) palengkeUnitDragY.setValue(g.dy);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 120 || g.vy > 1.2) {
+            Animated.timing(palengkeUnitDragY, {
+              toValue: 700,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => {
+              palengkeUnitDragY.setValue(0);
+              palengkeUnitAnim.setValue(0);
+              setPalengkeUnitModalVisible(false);
+            });
+            return;
+          }
+          Animated.spring(palengkeUnitDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(palengkeUnitDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [palengkeUnitAnim, palengkeUnitDragY],
+  );
 
   const openUnitFromAddStock = () => {
     setReopenAddStockOnUnitClose(true);
@@ -492,6 +734,10 @@ export default function PantryScreen() {
         setReopenDetailUnitModal(false);
         setDetailUnitModalVisible(true);
       }
+      if (reopenPalengkeUnitModal) {
+        setReopenPalengkeUnitModal(false);
+        setPalengkeUnitModalVisible(true);
+      }
     });
   };
 
@@ -521,6 +767,10 @@ export default function PantryScreen() {
                 setReopenDetailUnitModal(false);
                 setDetailUnitModalVisible(true);
               }
+              if (reopenPalengkeUnitModal) {
+                setReopenPalengkeUnitModal(false);
+                setPalengkeUnitModalVisible(true);
+              }
             });
             return;
           }
@@ -538,7 +788,7 @@ export default function PantryScreen() {
           }).start();
         },
       }),
-    [measurementAnim, measurementDragY, reopenUnitModal, reopenDetailUnitModal],
+    [measurementAnim, measurementDragY, reopenUnitModal, reopenDetailUnitModal, reopenPalengkeUnitModal],
   );
 
   const formatExpiry = (month: number, day: number, year: number) =>
@@ -802,7 +1052,12 @@ export default function PantryScreen() {
             </View>
 
             <View style={styles.stockList}>
-              {filteredStock.map((item) => {
+              {filteredStock.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyStateText}>No items</Text>
+                </View>
+              ) : (
+              filteredStock.map((item) => {
                 const badge = statusStyle(item.status);
                 return (
                   <SwipeToDelete key={item.id} onDelete={() => setStockItems((c) => c.filter((s) => s.id !== item.id))}>
@@ -859,7 +1114,8 @@ export default function PantryScreen() {
                     </Pressable>
                   </SwipeToDelete>
                 );
-              })}
+              })
+              )}
             </View>
           </View>
         ) : (
@@ -896,7 +1152,7 @@ export default function PantryScreen() {
                   style={styles.searchInput}
                 />
               </View>
-              <Pressable style={styles.addItemButton}>
+              <Pressable style={styles.addItemButton} onPress={openAddPalengke}>
                 <Plus color={Colors.white} size={16} />
                 <Text style={styles.addItemText}>Add</Text>
               </Pressable>
@@ -909,24 +1165,34 @@ export default function PantryScreen() {
                 setReceiptHeight(e.nativeEvent.layout.height);
               }}
             >
-              {filteredPalengke.map((item) => (
-                <Pressable
-                  key={item.id}
-                  style={styles.receiptItem}
-                  onPress={() => toggleBought(item.id)}
-                >
-                  <View style={[styles.radio, item.bought && styles.radioBought]}>
-                    {item.bought ? <View style={styles.radioInner} /> : null}
-                  </View>
-                  <View style={styles.receiptInfo}>
-                    <Text style={[styles.receiptName, item.bought && styles.receiptBought]}>
-                      {item.name}
-                    </Text>
-                    <Text style={styles.receiptFor}>{item.forDish}</Text>
-                  </View>
-                  <Text style={styles.receiptPrice}>₱{item.price}</Text>
-                </Pressable>
-              ))}
+              {filteredPalengke.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyStateText}>No items</Text>
+                </View>
+              ) : (
+                filteredPalengke.map((item) => (
+                  <SwipeToDelete key={item.id} radius={0} onDelete={() => setPalengkeItems((c) => c.filter((p) => p.id !== item.id))}>
+                    <View style={styles.receiptItem}>
+                      <Pressable
+                        onPress={() => toggleBought(item.id)}
+                        hitSlop={8}
+                        style={[styles.radio, item.bought && styles.radioBought]}
+                      >
+                        {item.bought ? <View style={styles.radioInner} /> : null}
+                      </Pressable>
+                      <Pressable style={styles.receiptInfo} onPress={() => openEditPalengke(item)}>
+                        <Text style={[styles.receiptName, item.bought && styles.receiptBought]}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.receiptFor}>{item.forDish}</Text>
+                      </Pressable>
+                      <Pressable onPress={() => openEditPalengke(item)}>
+                        <Text style={styles.receiptPrice}>₱{item.price}</Text>
+                      </Pressable>
+                    </View>
+                  </SwipeToDelete>
+                ))
+              )}
 
               <View style={styles.receiptCutSpacer} />
 
@@ -988,9 +1254,11 @@ export default function PantryScreen() {
               })() : null}
             </View>
 
-            <Pressable style={styles.moveButton}>
-              <Text style={styles.moveButtonText}>Move Bought Items to Pantry</Text>
-            </Pressable>
+            {boughtCount > 0 ? (
+              <Pressable style={styles.moveButton} onPress={moveBoughtToPantry}>
+                <Text style={styles.moveButtonText}>Move Bought Items to Pantry</Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
       </ScrollView>
@@ -1225,6 +1493,9 @@ export default function PantryScreen() {
                         item.id === selectedStock.id ? { ...item, amountUnit: trimmed } : item,
                       ),
                     );
+                  }
+                  if (reopenPalengkeUnitModal) {
+                    setPalengkeUnit(trimmed);
                   }
                   closeMeasurementModal();
                 }}
@@ -1762,6 +2033,171 @@ export default function PantryScreen() {
         </View>
       </Modal>
 
+      <Modal visible={addPalengkeVisible} transparent animationType="none" onRequestClose={closeAddPalengke}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={closeAddPalengke} />
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.keyboardWrapper}>
+            <Pressable style={styles.modalDismissArea} onPress={closeAddPalengke} />
+            <Animated.View
+              style={[
+                styles.sheet,
+                { paddingBottom: Math.max(insets.bottom, 16) },
+                { transform: [{ translateY: addPalengkeTranslate }, { translateY: addPalengkeDragY }] },
+              ]}
+            >
+              <View style={styles.dragHandleArea} {...addPalengkePanResponder.panHandlers}>
+                <View style={styles.dragHandle} />
+              </View>
+              <View style={styles.sheetHeader}>
+                <View style={styles.sheetHeaderText}>
+                  <Text style={styles.sheetTitle}>{editingPalengkeId ? "Edit Item" : "Add Pantry Stock"}</Text>
+                  <Text style={styles.sheetSubtitle}>
+                    {editingPalengkeId ? "Update your palengke item" : "Log what's in your kusina or freezer"}
+                  </Text>
+                </View>
+                <Pressable style={styles.closeButton} onPress={closeAddPalengke}>
+                  <X color={Colors.text} size={20} />
+                </Pressable>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={styles.fieldLabel}>Ingredient Name</Text>
+                <TextInput
+                  value={palengkeName}
+                  onChangeText={setPalengkeName}
+                  placeholder="e.g. Soy Sauce"
+                  placeholderTextColor={Colors.textMuted}
+                  style={styles.input}
+                />
+
+                <View style={[styles.chipRow, styles.premadeRow]}>
+                  {PREMADE_INGREDIENTS.map((name) => (
+                    <Pressable
+                      key={name}
+                      style={[styles.choiceChip, palengkeName === name && styles.choiceChipActive]}
+                      onPress={() => setPalengkeName(name)}
+                    >
+                      <Text style={[styles.choiceChipText, palengkeName === name && styles.choiceChipTextActive]}>
+                        {name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={styles.fieldLabel}>Est. Price</Text>
+                <TextInput
+                  value={palengkePrice}
+                  onChangeText={setPalengkePrice}
+                  placeholder="0"
+                  placeholderTextColor={Colors.textMuted}
+                  keyboardType="numeric"
+                  style={styles.input}
+                />
+
+                <View style={styles.formRow}>
+                  <View style={styles.formCol}>
+                    <Text style={styles.fieldLabel}>Unit</Text>
+                    <Pressable style={styles.dropdown} onPress={() => setPalengkeUnitModalVisible(true)}>
+                      <Text style={styles.dropdownText}>{palengkeUnit}</Text>
+                      <ChevronDown color={Colors.textMuted} size={18} />
+                    </Pressable>
+                  </View>
+                  <View style={styles.formCol}>
+                    <Text style={styles.fieldLabel}>Quantity</Text>
+                    <TextInput
+                      value={palengkeQty}
+                      onChangeText={setPalengkeQty}
+                      placeholder="1"
+                      placeholderTextColor={Colors.textMuted}
+                      keyboardType="numeric"
+                      style={styles.input}
+                    />
+                  </View>
+                </View>
+
+                <Text style={styles.fieldLabel}>Market Section</Text>
+                <View style={styles.chipRow}>
+                  {MARKET_SECTIONS.map((section) => {
+                    const active = palengkeMarket === section;
+                    return (
+                      <Pressable
+                        key={section}
+                        style={[styles.choiceChip, active && styles.choiceChipActive]}
+                        onPress={() => setPalengkeMarket(section)}
+                      >
+                        <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>{section}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={styles.fieldLabel}>For Dish / Note (Optional)</Text>
+                <TextInput
+                  value={palengkeNote}
+                  onChangeText={setPalengkeNote}
+                  placeholder="e.g. For Pork Sinigang"
+                  placeholderTextColor={Colors.textMuted}
+                  style={styles.input}
+                />
+
+                <View style={styles.sheetActions}>
+                  <Pressable style={styles.secondaryBtn} onPress={closeAddPalengke}>
+                    <Text style={styles.secondaryBtnText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable style={styles.primaryBtn} onPress={savePalengkeItem}>
+                    <Text style={styles.primaryBtnText}>{editingPalengkeId ? "Save Changes" : "Add to Pantry"}</Text>
+                  </Pressable>
+                </View>
+              </ScrollView>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
+      <Modal visible={palengkeUnitModalVisible} transparent animationType="none" onRequestClose={closePalengkeUnitModal}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={closePalengkeUnitModal} />
+          <Pressable style={styles.modalDismissArea} onPress={closePalengkeUnitModal} />
+          <Animated.View
+            style={[
+              styles.unitSheet,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+              { transform: [{ translateY: palengkeUnitTranslate }, { translateY: palengkeUnitDragY }] },
+            ]}
+          >
+            <View style={styles.dragHandleArea} {...palengkeUnitPanResponder.panHandlers}>
+              <View style={styles.dragHandle} />
+            </View>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Select Unit</Text>
+              <Pressable
+                onPress={() => {
+                  setReopenPalengkeUnitModal(true);
+                  setPalengkeUnitModalVisible(false);
+                  setMeasurementModalVisible(true);
+                }}
+              >
+                <Text style={styles.addMeasurementText}>+ Add Measurement</Text>
+              </Pressable>
+            </View>
+            <View style={styles.detailUnitList}>
+              {unitOptions.map((unit) => (
+                <Pressable
+                  key={unit}
+                  style={[styles.choiceChip, styles.detailUnitListItem, palengkeUnit === unit && styles.choiceChipActive]}
+                  onPress={() => {
+                    setPalengkeUnit(unit);
+                    closePalengkeUnitModal();
+                  }}
+                >
+                  <Text style={[styles.choiceChipText, palengkeUnit === unit && styles.choiceChipTextActive]}>{unit}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </Animated.View>
+        </View>
+      </Modal>
+
       <Modal visible={detailUnitModalVisible} transparent animationType="fade" onRequestClose={() => setDetailUnitModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <Pressable style={styles.modalBackdrop} onPress={() => setDetailUnitModalVisible(false)} />
@@ -1893,6 +2329,16 @@ const styles = StyleSheet.create({
   categoryChipText: { fontSize: 12, fontWeight: "700", color: Colors.text },
   categoryChipTextActive: { color: Colors.white },
   stockList: { gap: 12 },
+  emptyState: {
+    paddingVertical: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyStateText: {
+    fontSize: 14,
+    color: Colors.textMuted,
+    fontWeight: "600",
+  },
   stockCard: {
     backgroundColor: Colors.white,
     borderWidth: 1,
@@ -2010,6 +2456,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 6,
     position: "relative",
+    overflow: "hidden",
   },
   receiptOverlay: {
     position: "absolute",
@@ -2027,6 +2474,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#D9CDB8",
     borderStyle: "dashed",
+    backgroundColor: "#FFFDF5",
   },
   radio: {
     width: 22,
