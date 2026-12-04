@@ -1,37 +1,1440 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Camera, ImageIcon, Menu, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
 
+type CreateTab = "Ingredients" | "Cooking Steps";
+
+type IngredientRow = {
+  id: string;
+  portion: string;
+  name: string;
+};
+
+type StepRow = {
+  id: string;
+  description: string;
+};
+
+const DEFAULT_CATEGORIES = ["Ulam", "Swak P150", "Pantry Match", "Breakfast", "Merienda"];
+const QUICK_AMOUNTS = ["1/4", "1/2", "1", "2", "3"];
+const UNITS = ["bunch", "cup", "pcs", "tbsp", "tsp", "g", "kg", "pack"];
+
+function makeId() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function SwipeToDelete({
+  children,
+  onDelete,
+}: {
+  children: ReactNode;
+  onDelete: () => void;
+}) {
+  const translateX = useMemo(() => new Animated.Value(0), []);
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          Math.abs(gestureState.dx) > 8 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy),
+        onPanResponderMove: (_, gestureState) => {
+          translateX.setValue(gestureState.dx);
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (Math.abs(gestureState.dx) > 90) {
+            const toValue = gestureState.dx > 0 ? 500 : -500;
+            Animated.timing(translateX, {
+              toValue,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => onDelete());
+            return;
+          }
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [onDelete, translateX],
+  );
+
+  return (
+    <View style={{ marginBottom: 10 }}>
+      <View style={swipeStyles.deleteBg}>
+        <Text style={swipeStyles.deleteText}>Delete</Text>
+        <Text style={swipeStyles.deleteText}>Delete</Text>
+      </View>
+      <Animated.View style={{ transform: [{ translateX }] }} {...panResponder.panHandlers}>
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+const swipeStyles = StyleSheet.create({
+  deleteBg: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "#FEE2E2",
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+  },
+  deleteText: { color: "#DC2626", fontWeight: "700", fontSize: 13 },
+});
+
+function StepRowItem({
+  index,
+  description,
+  onChange,
+  onDelete,
+  onMoveUp,
+  onMoveDown,
+}: {
+  index: number;
+  description: string;
+  onChange: (value: string) => void;
+  onDelete: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+}) {
+  const translateX = useMemo(() => new Animated.Value(0), []);
+  const dragY = useMemo(() => new Animated.Value(0), []);
+  const [dragging, setDragging] = useState(false);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          !dragging &&
+          Math.abs(gestureState.dx) > 8 &&
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy),
+        onPanResponderMove: (_, gestureState) => {
+          translateX.setValue(gestureState.dx);
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (Math.abs(gestureState.dx) > 90) {
+            const toValue = gestureState.dx > 0 ? 500 : -500;
+            Animated.timing(translateX, {
+              toValue,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => onDelete());
+            return;
+          }
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [dragging, onDelete, translateX],
+  );
+
+  const reorderResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          setDragging(true);
+        },
+        onPanResponderMove: (_, gestureState) => {
+          dragY.setValue(gestureState.dy);
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          setDragging(false);
+          if (gestureState.dy < -35) onMoveUp();
+          if (gestureState.dy > 35) onMoveDown();
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          setDragging(false);
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [dragY, onMoveDown, onMoveUp],
+  );
+
+  return (
+    <View style={{ marginBottom: 10, zIndex: dragging ? 10 : 0 }}>
+      <View style={swipeStyles.deleteBg}>
+        <Text style={swipeStyles.deleteText}>Delete</Text>
+        <Text style={swipeStyles.deleteText}>Delete</Text>
+      </View>
+      <Animated.View
+        style={{
+          transform: [{ translateX }, { translateY: dragY }],
+        }}
+        {...panResponder.panHandlers}
+      >
+        <View style={[stepRowStyles.row, dragging && stepRowStyles.rowDragging]}>
+          <View style={stepRowStyles.stepCount} {...reorderResponder.panHandlers}>
+            <Text style={stepRowStyles.stepCountText}>{index + 1}</Text>
+          </View>
+          <TextInput
+            value={description}
+            onChangeText={onChange}
+            placeholder="Step description"
+            placeholderTextColor={Colors.textMuted}
+            multiline
+            style={[stepRowStyles.input, stepRowStyles.stepInput]}
+          />
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+const stepRowStyles = StyleSheet.create({
+  row: { flexDirection: "row", gap: 10, alignItems: "flex-start", backgroundColor: Colors.surface },
+  rowDragging: { opacity: 0.92 },
+  stepCount: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 6,
+  },
+  stepCountText: { color: Colors.white, fontSize: 13, fontWeight: "700" },
+  input: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+    color: Colors.text,
+  },
+  stepInput: { flex: 1, minHeight: 46, textAlignVertical: "top" },
+});
+
 export default function CreateScreen() {
+  const [dishName, setDishName] = useState("");
+  const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(["Ulam"]);
+  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  const [categoryEditMode, setCategoryEditMode] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
+  const wiggleAnim = useMemo(() => new Animated.Value(0), []);
+  const [budget, setBudget] = useState("");
+  const [prepTime, setPrepTime] = useState("");
+  const [cookTime, setCookTime] = useState("");
+  const [activeTab, setActiveTab] = useState<CreateTab>("Ingredients");
+  const [ingredients, setIngredients] = useState<IngredientRow[]>([
+    { id: makeId(), portion: "", name: "" },
+  ]);
+  const [steps, setSteps] = useState<StepRow[]>([{ id: makeId(), description: "" }]);
+  const [quantityModalVisible, setQuantityModalVisible] = useState(false);
+  const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
+  const [quantityAmount, setQuantityAmount] = useState("1");
+  const [quantityUnit, setQuantityUnit] = useState("bunch");
+  const [units, setUnits] = useState<string[]>(UNITS);
+  const [unitEditMode, setUnitEditMode] = useState(false);
+  const [unitToDelete, setUnitToDelete] = useState<string | null>(null);
+  const [measurementModalVisible, setMeasurementModalVisible] = useState(false);
+  const [newMeasurementName, setNewMeasurementName] = useState("");
+  const unitWiggleAnim = useMemo(() => new Animated.Value(0), []);
+  const quantityAnim = useMemo(() => new Animated.Value(0), []);
+  const quantityDragY = useMemo(() => new Animated.Value(0), []);
+  const quantityTranslate = useMemo(
+    () =>
+      quantityAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [700, 0],
+      }),
+    [quantityAnim],
+  );
+
+  const toggleCategory = (category: string) => {
+    setSelectedCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category],
+    );
+  };
+
+  const addCategory = () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    setCategories((current) => (current.includes(trimmed) ? current : [...current, trimmed]));
+    setSelectedCategories((current) =>
+      current.includes(trimmed) ? current : [...current, trimmed],
+    );
+    setNewCategoryName("");
+    setCategoryModalVisible(false);
+  };
+
+  const confirmDeleteCategory = () => {
+    if (!categoryToDelete) return;
+    setCategories((current) => current.filter((item) => item !== categoryToDelete));
+    setSelectedCategories((current) => current.filter((item) => item !== categoryToDelete));
+    setCategoryToDelete(null);
+  };
+
+  const confirmDeleteUnit = () => {
+    if (!unitToDelete) return;
+    setUnits((current) => {
+      const next = current.filter((item) => item !== unitToDelete);
+      if (quantityUnit === unitToDelete) {
+        setQuantityUnit(next[0] ?? "pcs");
+      }
+      return next;
+    });
+    setUnitToDelete(null);
+  };
+
+  const addIngredient = () => {
+    setIngredients((current) => [...current, { id: makeId(), portion: "", name: "" }]);
+  };
+
+  const updateIngredient = (id: string, field: keyof IngredientRow, value: string) => {
+    setIngredients((current) =>
+      current.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
+    );
+  };
+
+  const deleteIngredient = (id: string) => {
+    setIngredients((current) => current.filter((item) => item.id !== id));
+  };
+
+  const addStep = () => {
+    setSteps((current) => [...current, { id: makeId(), description: "" }]);
+  };
+
+  const updateStep = (id: string, value: string) => {
+    setSteps((current) =>
+      current.map((item) => (item.id === id ? { ...item, description: value } : item)),
+    );
+  };
+
+  const deleteStep = (id: string) => {
+    setSteps((current) => current.filter((item) => item.id !== id));
+  };
+
+  const moveStep = (id: string, direction: -1 | 1) => {
+    setSteps((current) => {
+      const index = current.findIndex((item) => item.id === id);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return current;
+      const next = [...current];
+      const [item] = next.splice(index, 1);
+      next.splice(nextIndex, 0, item);
+      return next;
+    });
+  };
+
+  const editingIngredient = ingredients.find((item) => item.id === editingIngredientId);
+
+  const openQuantityModal = (ingredient: IngredientRow) => {
+    setEditingIngredientId(ingredient.id);
+    const parts = ingredient.portion.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      setQuantityAmount(parts.slice(0, -1).join(" "));
+      setQuantityUnit(parts[parts.length - 1]);
+    } else if (parts.length === 1 && parts[0]) {
+      setQuantityAmount(parts[0]);
+    } else {
+      setQuantityAmount("1");
+      setQuantityUnit("bunch");
+    }
+    setQuantityModalVisible(true);
+    quantityAnim.setValue(0);
+    quantityDragY.setValue(0);
+    Animated.timing(quantityAnim, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeQuantityModal = () => {
+    Animated.parallel([
+      Animated.timing(quantityAnim, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(quantityDragY, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) setQuantityModalVisible(false);
+    });
+  };
+
+  const setQuantity = () => {
+    if (!editingIngredientId) return;
+    const portion = `${quantityAmount.trim()} ${quantityUnit}`.trim();
+    setIngredients((current) =>
+      current.map((item) =>
+        item.id === editingIngredientId ? { ...item, portion } : item,
+      ),
+    );
+    closeQuantityModal();
+  };
+
+  const saveMeasurement = () => {
+    const trimmed = newMeasurementName.trim();
+    if (!trimmed) return;
+    setUnits((current) => (current.includes(trimmed) ? current : [...current, trimmed]));
+    setQuantityUnit(trimmed);
+    setNewMeasurementName("");
+    setMeasurementModalVisible(false);
+  };
+
+  useEffect(() => {
+    if (!categoryEditMode) {
+      wiggleAnim.stopAnimation();
+      wiggleAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(wiggleAnim, { toValue: 1, duration: 90, useNativeDriver: true }),
+        Animated.timing(wiggleAnim, { toValue: -1, duration: 90, useNativeDriver: true }),
+        Animated.timing(wiggleAnim, { toValue: 0, duration: 90, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [categoryEditMode, wiggleAnim]);
+
+  useEffect(() => {
+    if (!unitEditMode) {
+      unitWiggleAnim.stopAnimation();
+      unitWiggleAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(unitWiggleAnim, { toValue: 1, duration: 90, useNativeDriver: true }),
+        Animated.timing(unitWiggleAnim, { toValue: -1, duration: 90, useNativeDriver: true }),
+        Animated.timing(unitWiggleAnim, { toValue: 0, duration: 90, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [unitEditMode, unitWiggleAnim]);
+
+  const adjustQuantity = (delta: number) => {
+    const raw = quantityAmount.trim();
+    const fraction = raw.match(/^(\d+)\/(\d+)$/);
+    if (fraction) {
+      const numerator = parseInt(fraction[1], 10);
+      const denominator = parseInt(fraction[2], 10);
+      const value = numerator / denominator + delta;
+      setQuantityAmount(value <= 0 ? "1" : String(Number(value.toFixed(2))));
+      return;
+    }
+    const numeric = Number(raw);
+    if (!Number.isNaN(numeric)) {
+      const next = numeric + delta;
+      setQuantityAmount(next <= 0 ? "1" : String(next));
+      return;
+    }
+    setQuantityAmount("1");
+  };
+
+  const quantityPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          gestureState.dy > 6 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+        onPanResponderMove: (_, gestureState) => {
+          if (gestureState.dy > 0) quantityDragY.setValue(gestureState.dy);
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (gestureState.dy > 120 || gestureState.vy > 1.2) {
+            Animated.timing(quantityDragY, {
+              toValue: 700,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => {
+              quantityDragY.setValue(0);
+              setQuantityModalVisible(false);
+            });
+            return;
+          }
+          Animated.spring(quantityDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(quantityDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [quantityDragY],
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <View style={styles.container}>
-        <Text style={styles.title}>Create</Text>
-        <Text style={styles.subtitle}>Create and save your own dishes here.</Text>
-      </View>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+        <View style={styles.topBar}>
+          <View style={styles.brand}>
+            <Text style={styles.logo}>MAU</Text>
+            <Text style={styles.tagline}>Mau, Ano Ulam?</Text>
+          </View>
+
+          <View style={styles.topBarRight}>
+            <View style={styles.budgetPill}>
+              <Text style={styles.budgetLabel}>Budget for today</Text>
+              <Text style={styles.budgetValue}>P 10,000</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open menu"
+              style={styles.menuButton}
+              hitSlop={8}
+            >
+              <Menu color={Colors.primary} size={28} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+        </View>
+
+        <Text style={styles.pageTitle}>Add Family Recipe</Text>
+
+        <View style={styles.photoCard}>
+          <View style={styles.cameraIconWrap}>
+            <Camera color={Colors.primary} size={28} />
+          </View>
+          <Text style={styles.photoTitle}>Dish Cover Photo</Text>
+          <Text style={styles.photoSubtitle}>
+            Capture with camera or choose from your gallery
+          </Text>
+          <View style={styles.photoActions}>
+            <Pressable accessibilityRole="button" style={styles.photoButton}>
+              <Camera color={Colors.white} size={16} />
+              <Text style={styles.photoButtonText}>Take Photo</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" style={styles.photoButtonSecondary}>
+              <ImageIcon color={Colors.primary} size={16} />
+              <Text style={styles.photoButtonSecondaryText}>Gallery</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.separator} />
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Dish Name</Text>
+          <TextInput
+            value={dishName}
+            onChangeText={setDishName}
+            placeholder="e.g. Chicken Adobo"
+            placeholderTextColor={Colors.textMuted}
+            style={styles.input}
+          />
+        </View>
+
+        <View style={styles.field}>
+          <View style={styles.categoryHeader}>
+            <Text style={[styles.label, styles.categoryLabel]}>Categories</Text>
+            {categoryEditMode ? (
+              <Pressable onPress={() => setCategoryEditMode(false)}>
+                <Text style={styles.addCategoryText}>Done</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => setCategoryModalVisible(true)}>
+                <Text style={styles.addCategoryText}>+ Add Category</Text>
+              </Pressable>
+            )}
+          </View>
+          <View style={styles.categoryRow}>
+            {(categoriesExpanded || categories.length <= 6
+              ? categories
+              : categories.slice(0, 6)
+            ).map((category) => {
+              const active = selectedCategories.includes(category);
+              return (
+                <Animated.View
+                  key={category}
+                  style={{
+                    transform: [
+                      {
+                        rotate: categoryEditMode
+                          ? wiggleAnim.interpolate({
+                              inputRange: [-1, 1],
+                              outputRange: ["-2deg", "2deg"],
+                            })
+                          : "0deg",
+                      },
+                    ],
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    onLongPress={() => setCategoryEditMode(true)}
+                    onPress={() => {
+                      if (!categoryEditMode) toggleCategory(category);
+                    }}
+                    style={[styles.categoryChip, active && styles.categoryChipActive]}
+                  >
+                    <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]}>
+                      {category}
+                    </Text>
+                    {categoryEditMode ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete ${category}`}
+                        style={styles.categoryDeleteButton}
+                        onPress={() => setCategoryToDelete(category)}
+                      >
+                        <X color={Colors.white} size={10} strokeWidth={3} />
+                      </Pressable>
+                    ) : null}
+                  </Pressable>
+                </Animated.View>
+              );
+            })}
+          </View>
+          {categories.length > 6 ? (
+            <Pressable onPress={() => setCategoriesExpanded((value) => !value)}>
+              <Text style={styles.collapseText}>
+                {categoriesExpanded ? "Show less" : `Show all (${categories.length})`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.separator} />
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Est. Budget</Text>
+          <TextInput
+            value={budget}
+            onChangeText={setBudget}
+            placeholder="₱0"
+            placeholderTextColor={Colors.textMuted}
+            keyboardType="numeric"
+            style={styles.input}
+          />
+        </View>
+
+        <View style={styles.timeRow}>
+          <View style={styles.timeField}>
+            <Text style={styles.label}>Prep Time</Text>
+            <TextInput
+              value={prepTime}
+              onChangeText={setPrepTime}
+              placeholder="(min)"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numeric"
+              style={styles.input}
+            />
+          </View>
+          <View style={styles.timeField}>
+            <Text style={styles.label}>Cook Time</Text>
+            <TextInput
+              value={cookTime}
+              onChangeText={setCookTime}
+              placeholder="(min)"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numeric"
+              style={styles.input}
+            />
+          </View>
+        </View>
+
+        <View style={styles.separator} />
+
+        <View style={styles.tabRow}>
+          {(["Ingredients", "Cooking Steps"] as CreateTab[]).map((tab) => {
+            const active = tab === activeTab;
+            return (
+              <Pressable
+                key={tab}
+                accessibilityRole="button"
+                onPress={() => setActiveTab(tab)}
+                style={[styles.tabButton, active && styles.tabButtonActive]}
+              >
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {activeTab === "Ingredients" ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Ingredients</Text>
+              <Pressable onPress={addIngredient}>
+                <Text style={styles.addAction}>+ Add Item</Text>
+              </Pressable>
+            </View>
+            {ingredients.length === 0 ? (
+              <Pressable style={styles.emptyState} onPress={addIngredient}>
+                <Text style={styles.emptyStateText}>Add Ingredient</Text>
+              </Pressable>
+            ) : (
+              ingredients.map((ingredient) => (
+                <SwipeToDelete key={ingredient.id} onDelete={() => deleteIngredient(ingredient.id)}>
+                  <View style={[styles.ingredientRow, styles.rowNoMargin]}>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={[styles.input, styles.portionInput, styles.portionButton]}
+                      onPress={() => openQuantityModal(ingredient)}
+                    >
+                      <Text
+                        style={[
+                          styles.portionButtonText,
+                          !ingredient.portion && styles.portionPlaceholder,
+                        ]}
+                      >
+                        {ingredient.portion || "Portion"}
+                      </Text>
+                    </Pressable>
+                    <TextInput
+                      value={ingredient.name}
+                      onChangeText={(value) => updateIngredient(ingredient.id, "name", value)}
+                      placeholder="Ingredient name"
+                      placeholderTextColor={Colors.textMuted}
+                      style={[styles.input, styles.nameInput]}
+                    />
+                  </View>
+                </SwipeToDelete>
+              ))
+            )}
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Cooking Steps</Text>
+              <Pressable onPress={addStep}>
+                <Text style={styles.addAction}>+ Add Step</Text>
+              </Pressable>
+            </View>
+            {steps.length === 0 ? (
+              <Pressable style={styles.emptyState} onPress={addStep}>
+                <Text style={styles.emptyStateText}>Add Steps</Text>
+              </Pressable>
+            ) : (
+              steps.map((step, index) => (
+                <StepRowItem
+                  key={step.id}
+                  index={index}
+                  description={step.description}
+                  onChange={(value) => updateStep(step.id, value)}
+                  onDelete={() => deleteStep(step.id)}
+                  onMoveUp={() => moveStep(step.id, -1)}
+                  onMoveDown={() => moveStep(step.id, 1)}
+                />
+              ))
+            )}
+          </View>
+        )}
+
+        <Pressable accessibilityRole="button" style={styles.saveButton}>
+          <UtensilsCrossed color={Colors.white} size={18} />
+          <Text style={styles.saveButtonText}>Save Ulam</Text>
+        </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {categoryModalVisible ? (
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setCategoryModalVisible(false)}
+          />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Add Category</Text>
+            <TextInput
+              value={newCategoryName}
+              onChangeText={setNewCategoryName}
+              placeholder="Category name"
+              placeholderTextColor={Colors.textMuted}
+              style={styles.input}
+              autoFocus
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalCancelButton}
+                onPress={() => {
+                  setNewCategoryName("");
+                  setCategoryModalVisible(false);
+                }}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalAddButton}
+                onPress={addCategory}
+              >
+                <Text style={styles.modalAddText}>Add</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {quantityModalVisible ? (
+        <View style={styles.sheetOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={closeQuantityModal} />
+          <Animated.View
+            style={[
+              styles.quantitySheet,
+              { transform: [{ translateY: quantityTranslate }, { translateY: quantityDragY }] },
+            ]}
+          >
+            <View style={styles.dragHandleArea} {...quantityPanResponder.panHandlers}>
+              <View style={styles.dragHandle} />
+            </View>
+            <View style={styles.quantityHeader}>
+              <View style={styles.quantityHeaderText}>
+                <Text style={styles.modalTitle}>Edit Quantity</Text>
+                <Text style={styles.quantityDescription}>
+                  For <Text style={styles.quantityIngredientName}>{editingIngredient?.name || "Ingredient"}</Text>
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close quantity modal"
+                style={styles.closeButton}
+                onPress={closeQuantityModal}
+              >
+                <X color={Colors.text} size={20} />
+              </Pressable>
+            </View>
+
+            <View style={styles.amountCard}>
+              <View style={styles.amountLeft}>
+                <TextInput
+                  value={quantityAmount}
+                  onChangeText={setQuantityAmount}
+                  style={styles.amountInput}
+                  placeholder="1"
+                  placeholderTextColor={Colors.textMuted}
+                  maxLength={5}
+                />
+                <Text style={styles.amountUnit}>{quantityUnit}</Text>
+              </View>
+              <View style={styles.counter}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.counterButton}
+                  onPress={() => adjustQuantity(-1)}
+                >
+                  <Minus color={Colors.primary} size={16} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.counterButton}
+                  onPress={() => adjustQuantity(1)}
+                >
+                  <Plus color={Colors.primary} size={16} />
+                </Pressable>
+              </View>
+            </View>
+
+            <Text style={styles.sectionLabel}>Quick Amount</Text>
+            <View style={styles.chipRow}>
+              {QUICK_AMOUNTS.map((amount) => {
+                const active = quantityAmount === amount;
+                return (
+                  <Pressable
+                    key={amount}
+                    style={[styles.choiceChip, active && styles.choiceChipActive]}
+                    onPress={() => setQuantityAmount(amount)}
+                  >
+                    <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
+                      {amount}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.unitHeader}>
+              <Text style={styles.sectionLabel}>Unit</Text>
+              {unitEditMode ? (
+                <Pressable onPress={() => setUnitEditMode(false)}>
+                  <Text style={styles.addCategoryText}>Done</Text>
+                </Pressable>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={() => setMeasurementModalVisible(true)}>
+                  <Text style={styles.addCategoryText}>+ Add Measurement</Text>
+                </Pressable>
+              )}
+            </View>
+            <View style={styles.chipRow}>
+              {units.map((unit) => {
+                const active = quantityUnit === unit;
+                return (
+                  <Animated.View
+                    key={unit}
+                    style={{
+                      transform: [
+                        {
+                          rotate: unitEditMode
+                            ? unitWiggleAnim.interpolate({
+                                inputRange: [-1, 1],
+                                outputRange: ["-2deg", "2deg"],
+                              })
+                            : "0deg",
+                        },
+                      ],
+                    }}
+                  >
+                    <Pressable
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
+                      onLongPress={() => setUnitEditMode(true)}
+                      onPress={() => {
+                        if (!unitEditMode) setQuantityUnit(unit);
+                      }}
+                    >
+                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
+                        {unit}
+                      </Text>
+                      {unitEditMode ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${unit}`}
+                          style={styles.categoryDeleteButton}
+                          onPress={() => setUnitToDelete(unit)}
+                        >
+                          <X color={Colors.white} size={10} strokeWidth={3} />
+                        </Pressable>
+                      ) : null}
+                    </Pressable>
+                  </Animated.View>
+                );
+              })}
+            </View>
+
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalCancelButton}
+                onPress={closeQuantityModal}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" style={styles.modalAddButton} onPress={setQuantity}>
+                <Text style={styles.modalAddText}>Set Quantity</Text>
+              </Pressable>
+            </View>
+          </Animated.View>
+        </View>
+      ) : null}
+
+      {measurementModalVisible ? (
+        <KeyboardAvoidingView
+          style={styles.sheetOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => {
+              setNewMeasurementName("");
+              setMeasurementModalVisible(false);
+            }}
+          />
+          <View style={styles.measurementSheet}>
+            <Text style={styles.modalTitle}>Add Measurement</Text>
+            <TextInput
+              value={newMeasurementName}
+              onChangeText={setNewMeasurementName}
+              placeholder="Measurement name"
+              placeholderTextColor={Colors.textMuted}
+              style={styles.input}
+              autoFocus
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalCancelButton}
+                onPress={() => {
+                  setNewMeasurementName("");
+                  setMeasurementModalVisible(false);
+                }}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalAddButton}
+                onPress={saveMeasurement}
+              >
+                <Text style={styles.modalAddText}>Save Measurement</Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      ) : null}
+
+      {categoryToDelete ? (
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setCategoryToDelete(null)} />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Delete Category</Text>
+            <Text style={styles.confirmText}>
+              Are you sure you want to delete "{categoryToDelete}"?
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalCancelButton}
+                onPress={() => setCategoryToDelete(null)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.deleteConfirmButton}
+                onPress={confirmDeleteCategory}
+              >
+                <Text style={styles.modalAddText}>Delete</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {unitToDelete ? (
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setUnitToDelete(null)} />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Delete Unit</Text>
+            <Text style={styles.confirmText}>
+              Are you sure you want to delete "{unitToDelete}"?
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.modalCancelButton}
+                onPress={() => setUnitToDelete(null)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.deleteConfirmButton}
+                onPress={confirmDeleteUnit}
+              >
+                <Text style={styles.modalAddText}>Delete</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
+  safeArea: { flex: 1, backgroundColor: Colors.surface },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 16,
+    gap: 12,
+  },
+  brand: { flexShrink: 1 },
+  logo: { fontSize: 32, fontWeight: "800", color: Colors.primary, letterSpacing: 1 },
+  tagline: { fontSize: 13, color: Colors.secondary, marginTop: 2, fontWeight: "500" },
+  topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+  budgetPill: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: "flex-end",
+  },
+  budgetLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: "500" },
+  budgetValue: { fontSize: 16, fontWeight: "700", color: Colors.tertiary, marginTop: 1 },
+  menuButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pageTitle: { fontSize: 28, fontWeight: "800", color: Colors.text, marginBottom: 16 },
+  photoCard: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 18,
+    padding: 20,
+    alignItems: "center",
+    marginBottom: 18,
+  },
+  cameraIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#E6F2F2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  photoTitle: { fontSize: 18, fontWeight: "700", color: Colors.text },
+  photoSubtitle: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    textAlign: "center",
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  photoActions: { flexDirection: "row", gap: 10 },
+  photoButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  photoButtonText: { color: Colors.white, fontSize: 13, fontWeight: "700" },
+  photoButtonSecondary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
-  container: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
+  photoButtonSecondaryText: { color: Colors.primary, fontSize: 13, fontWeight: "700" },
+  field: { marginBottom: 16 },
+  label: { fontSize: 14, fontWeight: "700", color: Colors.text, marginBottom: 8 },
+  input: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
     color: Colors.text,
   },
-  subtitle: {
-    fontSize: 15,
-    color: Colors.textMuted,
-    marginTop: 8,
+  categoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  categoryLabel: { marginBottom: 0 },
+  addCategoryText: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  categoryRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  collapseText: {
+    marginTop: 10,
+    fontSize: 13,
+    fontWeight: "600",
+    color: Colors.primary,
+  },
+  categoryChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    position: "relative",
+    overflow: "visible",
+  },
+  categoryDeleteButton: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categoryChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  categoryChipText: { fontSize: 13, fontWeight: "600", color: Colors.text },
+  categoryChipTextActive: { color: Colors.white },
+  timeRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
+  timeField: { flex: 1 },
+  tabRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
+  tabButton: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabButtonActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  tabText: { fontSize: 14, fontWeight: "700", color: Colors.text },
+  tabTextActive: { color: Colors.white },
+  section: { marginBottom: 20 },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  sectionTitle: { fontSize: 16, fontWeight: "700", color: Colors.text },
+  addAction: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  emptyState: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderStyle: "dashed",
+    borderRadius: 12,
+    paddingVertical: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.white,
+  },
+  emptyStateText: { fontSize: 14, fontWeight: "600", color: Colors.textMuted },
+  ingredientRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 10,
+    backgroundColor: Colors.surface,
+  },
+  rowNoMargin: { marginBottom: 0 },
+  portionInput: { flex: 0.9 },
+  nameInput: { flex: 1.4 },
+  saveButton: {
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: Colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  saveButtonText: { color: Colors.white, fontSize: 16, fontWeight: "700" },
+  separator: { height: 1, backgroundColor: Colors.border, marginVertical: 18 },
+  portionButton: {
+    justifyContent: "center",
+    backgroundColor: "#E6F2F2",
+    borderColor: "#BFDCDD",
+  },
+  portionButtonText: { fontSize: 14, color: Colors.primary, fontWeight: "700" },
+  portionPlaceholder: { color: Colors.primary, fontWeight: "600" },
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: "center",
+    padding: 20,
+    zIndex: 1000,
+  },
+  sheetOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: "flex-end",
+    zIndex: 1000,
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+  },
+  modalCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 18,
+    padding: 20,
+    gap: 14,
+  },
+  modalTitle: { fontSize: 20, fontWeight: "800", color: Colors.text },
+  modalActions: { flexDirection: "row", gap: 10, marginTop: 4 },
+  modalCancelButton: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalCancelText: { fontSize: 15, fontWeight: "700", color: Colors.text },
+  modalAddButton: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalAddText: { fontSize: 15, fontWeight: "700", color: Colors.white },
+  confirmText: { fontSize: 14, color: Colors.textMuted, lineHeight: 20 },
+  deleteConfirmButton: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  measurementSheet: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  quantitySheet: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 24,
+    maxHeight: "88%",
+  },
+  dragHandleArea: { alignItems: "center", paddingVertical: 8, marginBottom: 4 },
+  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: Colors.border },
+  quantityHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 16,
+  },
+  quantityHeaderText: { flex: 1 },
+  quantityDescription: { fontSize: 14, color: Colors.textMuted, marginTop: 4 },
+  quantityIngredientName: { fontWeight: "700", color: Colors.text },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  amountCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  amountLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
+  amountInput: {
+    minWidth: 56,
+    fontSize: 22,
+    fontWeight: "800",
+    color: Colors.text,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  amountUnit: { fontSize: 16, fontWeight: "600", color: Colors.textMuted },
+  counter: { flexDirection: "row", gap: 8 },
+  counterButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.text,
+    marginBottom: 10,
+    marginTop: 4,
+  },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
+  choiceChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    position: "relative",
+    overflow: "visible",
+  },
+  choiceChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  choiceChipText: { fontSize: 13, fontWeight: "600", color: Colors.text },
+  choiceChipTextActive: { color: Colors.white },
+  unitHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 });
