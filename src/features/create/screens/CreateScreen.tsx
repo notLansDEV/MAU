@@ -1,6 +1,8 @@
 import { Camera, ImageIcon, Menu, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
+import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -16,6 +18,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
+import { db } from "@/db/client";
+import { dishes } from "@/db/schema";
+import { persistImage } from "@/services/fileStorage";
+import { getSetting, setSetting } from "@/db/repo";
 
 type CreateTab = "Ingredients" | "Cooking Steps";
 
@@ -254,8 +260,37 @@ const stepRowStyles = StyleSheet.create({
 
 export default function CreateScreen() {
   const [dishName, setDishName] = useState("");
+  const [coverImageUri, setCoverImageUri] = useState("");
+  const [saving, setSaving] = useState(false);
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(["Ulam"]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await getSetting("create_categories");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) setCategories(parsed);
+        }
+        const rawUnits = await getSetting("create_units");
+        if (rawUnits) {
+          const parsedUnits = JSON.parse(rawUnits);
+          if (Array.isArray(parsedUnits) && parsedUnits.length) setUnits(parsedUnits);
+        }
+      } catch (e) {
+        console.warn("Failed to load create settings", e);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    setSetting("create_categories", JSON.stringify(categories)).catch(() => {});
+  }, [categories]);
+
+  useEffect(() => {
+    setSetting("create_units", JSON.stringify(units)).catch(() => {});
+  }, [units]);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
@@ -327,6 +362,98 @@ export default function CreateScreen() {
       return next;
     });
     setUnitToDelete(null);
+  };
+
+  const pickCoverFromGallery = async () => {
+    try {
+      const ImagePicker = await import("expo-image-picker");
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission needed", "Allow gallery access to choose a cover photo.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]?.uri) {
+        const savedUri = await persistImage(result.assets[0].uri);
+        setCoverImageUri(savedUri);
+      }
+    } catch {
+      Alert.alert("Gallery unavailable", "Install expo-image-picker to choose a photo from gallery.");
+    }
+  };
+
+  const takeCoverPhoto = async () => {
+    try {
+      const ImagePicker = await import("expo-image-picker");
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission needed", "Allow camera access to take a cover photo.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]?.uri) {
+        const savedUri = await persistImage(result.assets[0].uri);
+        setCoverImageUri(savedUri);
+      }
+    } catch {
+      Alert.alert("Camera unavailable", "Install expo-image-picker to take a photo.");
+    }
+  };
+
+  const handleSaveUlam = async () => {
+    const name = dishName.trim();
+    if (!name) {
+      Alert.alert("Missing dish name", "Please enter a dish name before saving.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const now = new Date();
+      await db.insert(dishes).values({
+        id: makeId(),
+        name,
+        coverUri: coverImageUri,
+        categoriesJson: JSON.stringify(selectedCategories),
+        budget: budget.trim(),
+        prepTime: prepTime.trim(),
+        cookTime: cookTime.trim(),
+        ingredientsJson: JSON.stringify(
+          ingredients
+            .map((i) => ({ portion: i.portion.trim(), name: i.name.trim() }))
+            .filter((i) => i.name || i.portion),
+        ),
+        stepsJson: JSON.stringify(
+          steps.map((s) => s.description.trim()).filter(Boolean),
+        ),
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      setDishName("");
+      setCoverImageUri("");
+      setSelectedCategories(["Ulam"]);
+      setBudget("");
+      setPrepTime("");
+      setCookTime("");
+      setIngredients([{ id: makeId(), portion: "", name: "" }]);
+      setSteps([{ id: makeId(), description: "" }]);
+      Alert.alert("Saved", "Your ulam was saved locally.");
+    } catch (e) {
+      Alert.alert("Save failed", "Could not save this ulam locally.");
+      console.error("Save ulam failed", e);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addIngredient = () => {
@@ -560,19 +687,23 @@ export default function CreateScreen() {
         <Text style={styles.pageTitle}>Add Family Recipe</Text>
 
         <View style={styles.photoCard}>
-          <View style={styles.cameraIconWrap}>
-            <Camera color={Colors.primary} size={28} />
-          </View>
+          {coverImageUri ? (
+            <Image source={{ uri: coverImageUri }} style={styles.coverPreview} contentFit="cover" />
+          ) : (
+            <View style={styles.cameraIconWrap}>
+              <Camera color={Colors.primary} size={28} />
+            </View>
+          )}
           <Text style={styles.photoTitle}>Dish Cover Photo</Text>
           <Text style={styles.photoSubtitle}>
             Capture with camera or choose from your gallery
           </Text>
           <View style={styles.photoActions}>
-            <Pressable accessibilityRole="button" style={styles.photoButton}>
+            <Pressable accessibilityRole="button" style={styles.photoButton} onPress={takeCoverPhoto}>
               <Camera color={Colors.white} size={16} />
               <Text style={styles.photoButtonText}>Take Photo</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" style={styles.photoButtonSecondary}>
+            <Pressable accessibilityRole="button" style={styles.photoButtonSecondary} onPress={pickCoverFromGallery}>
               <ImageIcon color={Colors.primary} size={16} />
               <Text style={styles.photoButtonSecondaryText}>Gallery</Text>
             </Pressable>
@@ -789,9 +920,9 @@ export default function CreateScreen() {
           </View>
         )}
 
-        <Pressable accessibilityRole="button" style={styles.saveButton}>
+        <Pressable accessibilityRole="button" style={[styles.saveButton, saving && { opacity: 0.7 }]} onPress={handleSaveUlam} disabled={saving}>
           <UtensilsCrossed color={Colors.white} size={18} />
-          <Text style={styles.saveButtonText}>Save Ulam</Text>
+          <Text style={styles.saveButtonText}>{saving ? "Saving..." : "Save Ulam"}</Text>
         </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -1134,6 +1265,13 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: "center",
     marginBottom: 18,
+  },
+  coverPreview: {
+    width: "100%",
+    height: 180,
+    borderRadius: 12,
+    marginBottom: 14,
+    backgroundColor: Colors.border,
   },
   cameraIconWrap: {
     width: 56,

@@ -9,7 +9,7 @@ import {
   ShoppingBasket,
   X,
 } from "lucide-react-native";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -24,7 +24,29 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
-import { CATEGORIES, DISHES, type Category } from "@/data/dishes";
+import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
+import { listDishes, listPlannedMeals, upsertPlannedMeal } from "@/db/repo";
+import type { DishRow } from "@/db/schema";
+
+function mapDishRow(row: DishRow): Dish {
+  let categories: string[] = [];
+  let ingredients: any[] = [];
+  let steps: string[] = [];
+  try { categories = JSON.parse(row.categoriesJson || "[]"); } catch {}
+  try { ingredients = JSON.parse(row.ingredientsJson || "[]"); } catch {}
+  try { steps = JSON.parse(row.stepsJson || "[]"); } catch {}
+  const category = (categories.includes("Swak P150") ? "Swak P150" : categories.includes("Pantry Match") ? "Pantry Match" : "Ulam") as Dish["category"];
+  return {
+    id: row.id, title: row.name, price: Number(row.budget || 0) || 0,
+    description: categories.filter(Boolean).join(" • ") || "Saved family recipe",
+    minutes: Number(row.cookTime || 0) || 0, prepMinutes: Number(row.prepTime || 0) || 0,
+    servings: 1, category, mealTypes: ["Lunch", "Dinner"],
+    image: row.coverUri || "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80",
+    pantryHave: 0, pantryTotal: ingredients.length,
+    ingredients: ingredients.map((ing: any, idx: number) => ({ id: `${row.id}-${idx}`, name: ing.name || "Ingredient", amount: ing.portion || "", price: 0, inStock: false })),
+    steps,
+  };
+}
 
 type MealType = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
@@ -175,6 +197,9 @@ function mealMeta(meal: PlannedMeal) {
 
 export default function PlanScreen() {
   const [selectedDayKey, setSelectedDayKey] = useState("mon");
+  const [dbDishes, setDbDishes] = useState<Dish[]>([]);
+  const allDishes = useMemo(() => [...dbDishes, ...DISHES], [dbDishes]);
+  const [plannedOverrides, setPlannedOverrides] = useState<Record<string, PlannedMeal>>({});
   const selectedDay = WEEK_PLANS.find((day) => day.key === selectedDayKey) ?? WEEK_PLANS[0];
   const [swapVisible, setSwapVisible] = useState(false);
   const [swapMeal, setSwapMeal] = useState<PlannedMeal | null>(null);
@@ -193,8 +218,7 @@ export default function PlanScreen() {
   );
 
   const meals = useMemo(() => {
-    if (selectedDay.meals.length > 0) return selectedDay.meals;
-    return MEAL_ORDER.map((meal) => ({
+    const base = selectedDay.meals.length > 0 ? selectedDay.meals : MEAL_ORDER.map((meal) => ({
       id: `${selectedDay.key}-${meal.toLowerCase()}`,
       meal,
       title: "",
@@ -205,11 +229,12 @@ export default function PlanScreen() {
       badges: [] as MealBadge[],
       empty: meal === "Merienda",
     }));
-  }, [selectedDay]);
+    return base.map((m) => plannedOverrides[`${selectedDay.key}-${m.meal}`] ?? m);
+  }, [selectedDay, plannedOverrides]);
 
   const swapOptions = useMemo(() => {
     const normalized = swapSearch.trim().toLowerCase();
-    return DISHES.filter((dish) => {
+    return allDishes.filter((dish) => {
       const matchesMeal =
         swapMeal?.meal === "Merienda"
           ? dish.mealTypes.includes("Merienda")
@@ -221,7 +246,77 @@ export default function PlanScreen() {
         dish.description.toLowerCase().includes(normalized);
       return matchesMeal && matchesCategory && matchesSearch;
     });
-  }, [swapCategory, swapMeal, swapSearch]);
+  }, [swapCategory, swapMeal, swapSearch, allDishes]);
+
+  const loadPlanData = useCallback(async () => {
+    try {
+      const [dishRows, plannedRows] = await Promise.all([listDishes(), listPlannedMeals()]);
+      setDbDishes(dishRows.map(mapDishRow));
+      const map: Record<string, PlannedMeal> = {};
+      for (const row of plannedRows) {
+        map[`${row.day}-${row.dishName ? "" : ""}`] = map[`${row.day}`] ?? undefined as any;
+      }
+      // rebuild by day+meal key from stored day+name convention: id `${day}-${meal}`
+      const overrides: Record<string, PlannedMeal> = {};
+      for (const row of plannedRows) {
+        // row.day stores selectedDayKey; row.id stores meal key like `${day}-${meal}`
+        const mealName = row.id.split("-").slice(1).join("-"); // e.g. Lunch
+        const mealLabel = mealName.charAt(0).toUpperCase() + mealName.slice(1);
+        overrides[`${row.day}-${mealLabel}`] = {
+          id: row.id,
+          meal: mealLabel as any,
+          title: row.dishName,
+          price: row.cost,
+          prepMinutes: 0,
+          cookMinutes: 0,
+          image: row.imageUri,
+          badges: [],
+          empty: false,
+        };
+      }
+      setPlannedOverrides(overrides);
+    } catch (e) {
+      console.warn("Failed to load plan data", e);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { loadPlanData(); }, [loadPlanData]));
+
+  const applySwap = async () => {
+    if (!swapMeal) { closeSwapModal(); return; }
+    const chosen = allDishes.find((d) => d.id === selectedSwapDishId);
+    if (!chosen) { closeSwapModal(); return; }
+    const key = `${selectedDay.key}-${swapMeal.meal}`;
+    const next: PlannedMeal = {
+      id: key,
+      meal: swapMeal.meal,
+      title: chosen.title,
+      price: chosen.price,
+      prepMinutes: chosen.prepMinutes,
+      cookMinutes: chosen.minutes,
+      image: chosen.image,
+      badges: swapMeal.badges ?? [],
+      empty: false,
+    };
+    setPlannedOverrides((prev) => ({ ...prev, [key]: next }));
+    try {
+      const now = new Date();
+      await upsertPlannedMeal({
+        id: key,
+        day: selectedDay.key,
+        dishId: chosen.id,
+        dishName: chosen.title,
+        cost: chosen.price,
+        servings: chosen.servings || 1,
+        imageUri: chosen.image,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } catch (e) {
+      console.warn("Failed to save planned meal", e);
+    }
+    closeSwapModal();
+  };
 
   const openSwapModal = (meal: PlannedMeal) => {
     setSwapMeal(meal);
@@ -541,7 +636,7 @@ export default function PlanScreen() {
               <Pressable
                 accessibilityRole="button"
                 style={styles.swapPrimaryButton}
-                onPress={closeSwapModal}
+                onPress={applySwap}
               >
                 <Text style={styles.swapPrimaryText}>Swap {swapMeal.meal}</Text>
               </Pressable>

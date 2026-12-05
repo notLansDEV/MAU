@@ -1,4 +1,5 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import {
   ArrowLeft,
   Banknote,
@@ -60,6 +61,7 @@ export default function BudgetHistoryScreen() {
   const insets = useSafeAreaInsets();
   const [storeEntries, setStoreEntries] = useState<Entry[]>(entriesStore.get());
   useEffect(() => entriesStore.subscribe(() => setStoreEntries(entriesStore.get())), []);
+  useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
   const items: HistoryItem[] = storeEntries.map((e) => {
     const meta = e.kind === "expense" ? SECTION_META[e.section as keyof typeof SECTION_META] : null;
     const color = e.kind === "add" ? (e.section === "Income" ? "#2E7D6B" : e.section === "Gift" ? "#E07A2F" : "#3B82C4") : (meta?.color ?? Colors.textMuted);

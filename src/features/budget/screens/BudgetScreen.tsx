@@ -1,6 +1,7 @@
 import { Apple, Banknote, Bus, Car, ChevronDown, CirclePlus, Clock, Coffee, Coins, CreditCard, Droplet, Flame, Fish, Gift, GraduationCap, Heart, Home, Leaf, Lightbulb, Menu, Minus, Pencil, Phone, PiggyBank, Pill, Pizza, Plus, Receipt, ShoppingBag, ShoppingBasket, Smartphone, Target, Trash2, Utensils, Wallet, Wifi, Wrench, X } from "lucide-react-native";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
   Animated,
@@ -21,6 +22,7 @@ import { Colors } from "@/constants/colors";
 
 import type { Entry, EntryChange, MarketSection } from "@/features/budget/types";
 import { entriesStore } from "@/features/budget/entriesStore";
+import { createCustomCategory, listCustomCategories } from "@/db/repo";
 import {
   ADD_CATEGORIES,
   BUDGET_ICONS,
@@ -40,6 +42,7 @@ export default function BudgetScreen() {
   const [budget, setBudget] = useState(WEEKLY_BUDGET);
   const [entries, setEntriesLocal] = useState<Entry[]>(entriesStore.get());
   useEffect(() => entriesStore.subscribe(() => setEntriesLocal(entriesStore.get())), []);
+  useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
   const setEntries = (next: Entry[] | ((prev: Entry[]) => Entry[])) => entriesStore.set(next);
   const [entriesVisible, setEntriesVisible] = useState(false);
   const entriesAnim = useMemo(() => new Animated.Value(0), []);
@@ -88,6 +91,25 @@ export default function BudgetScreen() {
   const [customCategoryName, setCustomCategoryName] = useState("");
   const [customAddCategories, setCustomAddCategories] = useState<{ id: string; label: string; icon: typeof Wallet; color: string; emoji?: string }[]>([]);
   const [customMinusCategories, setCustomMinusCategories] = useState<{ id: string; label: string; icon: typeof Wallet; color: string; emoji?: string }[]>([]);
+
+  const loadCustomCategories = useCallback(async () => {
+    try {
+      const rows = await listCustomCategories();
+      const mapRow = (r: any) => ({
+        id: r.id,
+        label: r.label,
+        icon: BUDGET_ICONS.find((i) => i.id === r.iconId)?.icon ?? Wallet,
+        color: r.color,
+        emoji: r.emoji ?? undefined,
+      });
+      setCustomAddCategories(rows.filter((r: any) => r.scope === "add").map(mapRow));
+      setCustomMinusCategories(rows.filter((r: any) => r.scope === "minus").map(mapRow));
+    } catch (e) {
+      console.warn("Failed to load custom categories", e);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { loadCustomCategories(); }, [loadCustomCategories]));
   const customizeAnim = useMemo(() => new Animated.Value(0), []);
   const customizeDragY = useMemo(() => new Animated.Value(0), []);
   const customizeTranslate = useMemo(() => customizeAnim.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), [customizeAnim]);
@@ -375,6 +397,15 @@ export default function BudgetScreen() {
       setCustomMinusCategories((prev) => [...prev, item]);
       setMinusCategory(id);
     }
+    createCustomCategory({
+      id,
+      scope: isAdd ? "add" : "minus",
+      label: name,
+      color,
+      iconId,
+      emoji: emoji || null,
+      createdAt: new Date(),
+    }).catch((e) => console.warn("Failed to save custom category", e));
     setCustomCategoryName("");
     closeCustomizeModal();
   };

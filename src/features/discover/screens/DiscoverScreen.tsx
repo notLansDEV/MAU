@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { Clock, Dices, Menu, Package, Search, Users, X } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Animated,
   Easing,
@@ -16,15 +17,67 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
+import { listDishes } from "@/db/repo";
+import type { DishRow } from "@/db/schema";
+
+function mapDishRow(row: DishRow): Dish {
+  let categories: string[] = [];
+  let ingredients: any[] = [];
+  let steps: string[] = [];
+  try { categories = JSON.parse(row.categoriesJson || "[]"); } catch {}
+  try { ingredients = JSON.parse(row.ingredientsJson || "[]"); } catch {}
+  try { steps = JSON.parse(row.stepsJson || "[]"); } catch {}
+  const category = (categories.includes("Swak P150") ? "Swak P150" : categories.includes("Pantry Match") ? "Pantry Match" : "Ulam") as Dish["category"];
+  return {
+    id: row.id,
+    title: row.name,
+    price: Number(row.budget || 0) || 0,
+    description: categories.filter(Boolean).join(" • ") || "Saved family recipe",
+    minutes: Number(row.cookTime || 0) || 0,
+    prepMinutes: Number(row.prepTime || 0) || 0,
+    servings: 1,
+    category,
+    mealTypes: ["Lunch", "Dinner"],
+    image: row.coverUri || "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80",
+    pantryHave: 0,
+    pantryTotal: ingredients.length,
+    ingredients: ingredients.map((ing: any, idx: number) => ({
+      id: `${row.id}-${idx}`,
+      name: ing.name || "Ingredient",
+      amount: ing.portion || "",
+      price: 0,
+      inStock: false,
+    })),
+    steps,
+  };
+}
 
 // Dish data is shared from @/data/dishes
 
 export default function DiscoverScreen() {
+  const [dbDishes, setDbDishes] = useState<Dish[]>([]);
+  const allDishes = useMemo(() => [...dbDishes, ...DISHES], [dbDishes]);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<Category>("All Ulam");
   const [featuredDish, setFeaturedDish] = useState<Dish>(DISHES[0]);
   const [randomModalVisible, setRandomModalVisible] = useState(false);
   const [randomPick, setRandomPick] = useState<Dish>(DISHES[0]);
+
+  const loadDishes = useCallback(async () => {
+    try {
+      const rows = await listDishes();
+      const mapped = rows.map(mapDishRow);
+      setDbDishes(mapped);
+      if (mapped[0]) {
+        setFeaturedDish((prev) => (prev?.id === DISHES[0].id ? mapped[0] : prev));
+        setRandomPick((prev) => (prev?.id === DISHES[0].id ? mapped[0] : prev));
+      }
+    } catch (e) {
+      console.warn("Failed to load dishes", e);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { loadDishes(); }, [loadDishes]));
   const [isSpinning, setIsSpinning] = useState(false);
   const spinValue = useMemo(() => new Animated.Value(0), []);
   const spinRotate = useMemo(
@@ -39,7 +92,7 @@ export default function DiscoverScreen() {
   const filteredDishes = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
-    return DISHES.filter((dish) => {
+    return allDishes.filter((dish) => {
       const matchesCategory =
         activeCategory === "All Ulam" || dish.category === activeCategory;
       const matchesQuery =
@@ -49,10 +102,10 @@ export default function DiscoverScreen() {
 
       return matchesCategory && matchesQuery;
     });
-  }, [activeCategory, query]);
+  }, [activeCategory, query, allDishes]);
 
   const pickRandomDish = () => {
-    const pool = filteredDishes.length > 0 ? filteredDishes : DISHES;
+    const pool = filteredDishes.length > 0 ? filteredDishes : allDishes;
     const nextDish = pool[Math.floor(Math.random() * pool.length)];
     setFeaturedDish(nextDish);
     setRandomPick(nextDish);
@@ -76,7 +129,7 @@ export default function DiscoverScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
-      const pool = filteredDishes.length > 0 ? filteredDishes : DISHES;
+      const pool = filteredDishes.length > 0 ? filteredDishes : allDishes;
       let nextDish = pool[Math.floor(Math.random() * pool.length)];
       if (pool.length > 1) {
         let attempts = 0;

@@ -13,7 +13,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react-native";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Easing,
@@ -29,6 +29,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 
 import { Colors } from "@/constants/colors";
@@ -47,6 +48,8 @@ import {
 } from "@/features/pantry/constants";
 import type { PalengkeItem, StockCategory, StockItem, StockStatus, StorageLocation } from "@/features/pantry/types";
 import { getAmountStep, getPremadeAmountOptions, makeId, mapStorageToCategory, statusStyle } from "@/features/pantry/utils";
+import { listPalengkeItems, listStockItems, replacePalengkeItems, replaceStockItems } from "@/db/repo";
+import { entriesStore } from "@/features/budget/entriesStore";
 
 export default function PantryScreen() {
   const insets = useSafeAreaInsets();
@@ -54,6 +57,69 @@ export default function PantryScreen() {
   const [stockCategory, setStockCategory] = useState<StockCategory>("All");
   const [stockItems, setStockItems] = useState(INITIAL_STOCK);
   const [palengkeItems, setPalengkeItems] = useState(INITIAL_PALENGKE);
+  const hydratedRef = useRef(false);
+  const skipNextStockPersist = useRef(true);
+  const skipNextPalengkePersist = useRef(true);
+
+  const loadPantry = useCallback(async () => {
+    try {
+      const [stockRows, palengkeRows] = await Promise.all([listStockItems(), listPalengkeItems()]);
+      if (stockRows.length > 0) {
+        skipNextStockPersist.current = true;
+        setStockItems(stockRows.map((r) => ({
+          id: r.id, name: r.name, status: r.status as any, count: r.count, unit: r.unit,
+          category: r.category as any, location: r.location as any, expiry: r.expiry,
+          image: r.imageUri, amount: r.amount, amountUnit: r.amountUnit, plannedDish: r.plannedDish,
+        })));
+      } else {
+        const now = new Date();
+        await replaceStockItems(INITIAL_STOCK.map((s) => ({
+          id: s.id, name: s.name, status: s.status, count: s.count, unit: s.unit, category: s.category,
+          location: s.location, expiry: s.expiry, imageUri: s.image, amount: s.amount, amountUnit: s.amountUnit,
+          plannedDish: s.plannedDish, createdAt: now, updatedAt: now,
+        })));
+      }
+
+      if (palengkeRows.length > 0) {
+        skipNextPalengkePersist.current = true;
+        setPalengkeItems(palengkeRows.map((r) => ({
+          id: r.id, name: r.name, price: r.price, forDish: r.forDish, bought: r.bought,
+        })));
+      } else {
+        const now = new Date();
+        await replacePalengkeItems(INITIAL_PALENGKE.map((p) => ({
+          id: p.id, name: p.name, price: p.price, unit: "kg", quantity: 1, marketSection: "Gulay & Herbs",
+          forDish: p.forDish, bought: p.bought, createdAt: now, updatedAt: now,
+        })));
+      }
+      hydratedRef.current = true;
+    } catch (e) {
+      console.warn("Failed to load pantry", e);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { loadPantry(); }, [loadPantry]));
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    if (skipNextStockPersist.current) { skipNextStockPersist.current = false; return; }
+    const now = new Date();
+    replaceStockItems(stockItems.map((s) => ({
+      id: s.id, name: s.name, status: s.status, count: s.count, unit: s.unit, category: s.category,
+      location: s.location, expiry: s.expiry, imageUri: s.image, amount: s.amount, amountUnit: s.amountUnit,
+      plannedDish: s.plannedDish, createdAt: now, updatedAt: now,
+    }))).catch((e) => console.warn("Failed to persist stock", e));
+  }, [stockItems]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    if (skipNextPalengkePersist.current) { skipNextPalengkePersist.current = false; return; }
+    const now = new Date();
+    replacePalengkeItems(palengkeItems.map((p) => ({
+      id: p.id, name: p.name, price: p.price, unit: "kg", quantity: 1, marketSection: "Gulay & Herbs",
+      forDish: p.forDish, bought: p.bought, createdAt: now, updatedAt: now,
+    }))).catch((e) => console.warn("Failed to persist palengke", e));
+  }, [palengkeItems]);
   const [search, setSearch] = useState("");
   const [receiptWidth, setReceiptWidth] = useState(0);
   const [receiptHeight, setReceiptHeight] = useState(0);
@@ -228,6 +294,7 @@ export default function PantryScreen() {
   const moveBoughtToPantry = () => {
     const bought = palengkeItems.filter((item) => item.bought);
     if (bought.length === 0) return;
+    const now = new Date();
     setStockItems((current) => [
       ...current,
       ...bought.map((item) => ({
@@ -244,6 +311,17 @@ export default function PantryScreen() {
         amountUnit: "pcs",
         plannedDish: item.forDish.replace(/^For\s+/i, "") || "Unassigned",
       })),
+    ]);
+    // Sync bought palengke items into Budget as expenses
+    entriesStore.set((prev) => [
+      ...bought.map((item) => ({
+        id: makeId(),
+        name: item.name,
+        amount: item.price,
+        section: "Gulay" as any,
+        kind: "expense" as const,
+      })),
+      ...prev,
     ]);
     setPalengkeItems((current) => current.filter((item) => !item.bought));
   };
