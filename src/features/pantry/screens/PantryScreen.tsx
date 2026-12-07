@@ -50,6 +50,7 @@ import type { PalengkeItem, StockCategory, StockItem, StockStatus, StorageLocati
 import { getAmountStep, getPremadeAmountOptions, makeId, mapStorageToCategory, statusStyle } from "@/features/pantry/utils";
 import { listPalengkeItems, listStockItems, replacePalengkeItems, replaceStockItems } from "@/db/repo";
 import { entriesStore } from "@/features/budget/entriesStore";
+import { INGREDIENT_PLACEHOLDER } from "@/constants/placeholders";
 
 export default function PantryScreen() {
   const insets = useSafeAreaInsets();
@@ -83,12 +84,12 @@ export default function PantryScreen() {
       if (palengkeRows.length > 0) {
         skipNextPalengkePersist.current = true;
         setPalengkeItems(palengkeRows.map((r) => ({
-          id: r.id, name: r.name, price: r.price, forDish: r.forDish, bought: r.bought,
+          id: r.id, name: r.name, price: r.price, unit: r.unit, quantity: r.quantity, marketSection: r.marketSection, forDish: r.forDish, bought: r.bought,
         })));
       } else {
         const now = new Date();
         await replacePalengkeItems(INITIAL_PALENGKE.map((p) => ({
-          id: p.id, name: p.name, price: p.price, unit: "kg", quantity: 1, marketSection: "Gulay & Herbs",
+          id: p.id, name: p.name, price: p.price, unit: p.unit, quantity: p.quantity, marketSection: p.marketSection,
           forDish: p.forDish, bought: p.bought, createdAt: now, updatedAt: now,
         })));
       }
@@ -116,7 +117,7 @@ export default function PantryScreen() {
     if (skipNextPalengkePersist.current) { skipNextPalengkePersist.current = false; return; }
     const now = new Date();
     replacePalengkeItems(palengkeItems.map((p) => ({
-      id: p.id, name: p.name, price: p.price, unit: "kg", quantity: 1, marketSection: "Gulay & Herbs",
+      id: p.id, name: p.name, price: p.price, unit: p.unit ?? "kg", quantity: p.quantity ?? 1, marketSection: p.marketSection ?? "Gulay",
       forDish: p.forDish, bought: p.bought, createdAt: now, updatedAt: now,
     }))).catch((e) => console.warn("Failed to persist palengke", e));
   }, [palengkeItems]);
@@ -424,6 +425,9 @@ export default function PantryScreen() {
           id: makeId(),
           name: trimmed,
           price,
+          unit: "kg",
+          quantity: 1,
+          marketSection: "Gulay",
           forDish: palengkeNote.trim() || "For general stock",
           bought: false,
         },
@@ -898,7 +902,7 @@ export default function PantryScreen() {
                     <Pressable style={styles.stockCard} onPress={() => openDetail(item)}>
                       <View style={styles.stockTopRow}>
                         <Image
-                          source={{ uri: item.image }}
+                          source={item.image ? { uri: item.image } : INGREDIENT_PLACEHOLDER}
                           style={styles.stockImage}
                           contentFit="cover"
                         />
@@ -1362,7 +1366,7 @@ export default function PantryScreen() {
                       setImageViewerVisible(true);
                     }}
                   >
-                    <Image source={{ uri: selectedStock.image }} style={styles.detailCover} contentFit="cover" />
+                    <Image source={selectedStock.image ? { uri: selectedStock.image } : INGREDIENT_PLACEHOLDER} style={styles.detailCover} contentFit="cover" />
                   </Pressable>
                   <View pointerEvents="none" style={styles.detailCoverOverlay} />
                   <View style={styles.detailCoverTopBar} {...detailPanResponder.panHandlers}>
@@ -1529,6 +1533,9 @@ export default function PantryScreen() {
                           id: makeId(),
                           name: selectedStock.name,
                           price: 0,
+                          unit: selectedStock.unit || "pcs",
+                          quantity: 1,
+                          marketSection: "Gulay",
                           forDish: `For ${selectedStock.plannedDish}`,
                           bought: false,
                         },
@@ -1786,7 +1793,7 @@ export default function PantryScreen() {
               </Pressable>
             </View>
             {selectedStock ? (
-              <Image source={{ uri: selectedStock.image }} style={styles.imageViewerImage} contentFit="cover" />
+              <Image source={selectedStock.image ? { uri: selectedStock.image } : INGREDIENT_PLACEHOLDER} style={styles.imageViewerImage} contentFit="cover" />
             ) : null}
             <View style={styles.sheetActions}>
               <Pressable

@@ -1,44 +1,79 @@
-
-# dependencies
+# Dependencies
 node_modules/
 
-# Expo
+# Expo / React Native
 .expo/
+.expo-shared/
 dist/
 web-build/
 expo-env.d.ts
 
-# Native
+# Native builds / credentials
 .kotlin/
 *.orig.*
 *.jks
 *.p8
 *.p12
 *.key
-*.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
 *.pem
+*.mobileprovision
+*.keystore
 
-# local env files
-.env*.local
-
-# typescript
-*.tsbuildinfo
-
-example
-
-# generated native folders
+# Generated native folders (CNG)
 /ios
 /android
 
+# Metro / bundler
+.metro-health-check*
+*.pack
+*.bundle
+
+# Logs / debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+pnpm-debug.*
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# TypeScript / tests
+*.tsbuildinfo
+coverage/
+
+# Build artifacts
+build/
+*.apk
+*.aab
+*.ipa
+*.tar.gz
+
+# Local databases / app data
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+
+# Drizzle generated local metadata (keep migrations/)
+.drizzle/
+
+# Misc
+tmp/
+temp/
+
+# Docs
 docs/

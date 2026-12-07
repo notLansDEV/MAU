@@ -10,21 +10,62 @@ import {
   ShoppingBasket,
   Users,
 } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
 import { getDishById } from "@/data/dishes";
+import { db } from "@/db/client";
+import { dishes } from "@/db/schema";
+import { mapDishRowToDish } from "@/data/dishMapper";
+import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { eq } from "drizzle-orm";
 
 type DetailTab = "Ingredients" | "Steps";
 
 export default function DishDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const dish = useMemo(() => getDishById(typeof id === "string" ? id : ""), [id]);
+  const staticDish = useMemo(() => getDishById(typeof id === "string" ? id : ""), [id]);
+  const [dbDish, setDbDish] = useState(staticDish);
+  const [loadingDish, setLoadingDish] = useState(!staticDish);
   const [activeTab, setActiveTab] = useState<DetailTab>("Ingredients");
-  const [servings, setServings] = useState(dish?.servings ?? 1);
+  const [servings, setServings] = useState(staticDish?.servings ?? 1);
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (staticDish) { setDbDish(staticDish); setServings(staticDish.servings ?? 1); setLoadingDish(false); return; }
+    (async () => {
+      if (typeof id !== "string") { setLoadingDish(false); return; }
+      try {
+        const rows = await db.select().from(dishes).where(eq(dishes.id, id)).limit(1);
+        if (rows[0]) {
+          const mapped = mapDishRowToDish(rows[0]);
+          setDbDish(mapped);
+          setServings(mapped.servings ?? 1);
+        }
+      } catch (e) {
+        console.warn("Failed to load dish", e);
+      } finally {
+        setLoadingDish(false);
+      }
+    })();
+  }, [id, staticDish]);
+
+  const dish = dbDish;
+
+  if (loadingDish) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <View style={styles.container}>
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <ChevronLeft color={Colors.text} size={24} />
+          </Pressable>
+          <Text style={styles.notFound}>Loading dish...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!dish) {
     return (
@@ -70,7 +111,7 @@ export default function DishDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topCard}>
-          <Image source={{ uri: dish.image }} style={styles.coverImage} contentFit="cover" />
+          <Image source={dish.image ? { uri: dish.image } : DISH_PLACEHOLDER} style={styles.coverImage} contentFit="cover" />
           <View style={styles.topCardBody}>
             <View style={styles.titleRow}>
               <Text style={styles.dishTitle}>{dish.title}</Text>

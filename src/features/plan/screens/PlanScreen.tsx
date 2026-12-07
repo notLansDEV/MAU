@@ -22,31 +22,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "expo-router";
 
 import { Colors } from "@/constants/colors";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
 import { listDishes, listPlannedMeals, upsertPlannedMeal } from "@/db/repo";
-import type { DishRow } from "@/db/schema";
-
-function mapDishRow(row: DishRow): Dish {
-  let categories: string[] = [];
-  let ingredients: any[] = [];
-  let steps: string[] = [];
-  try { categories = JSON.parse(row.categoriesJson || "[]"); } catch {}
-  try { ingredients = JSON.parse(row.ingredientsJson || "[]"); } catch {}
-  try { steps = JSON.parse(row.stepsJson || "[]"); } catch {}
-  const category = (categories.includes("Swak P150") ? "Swak P150" : categories.includes("Pantry Match") ? "Pantry Match" : "Ulam") as Dish["category"];
-  return {
-    id: row.id, title: row.name, price: Number(row.budget || 0) || 0,
-    description: categories.filter(Boolean).join(" • ") || "Saved family recipe",
-    minutes: Number(row.cookTime || 0) || 0, prepMinutes: Number(row.prepTime || 0) || 0,
-    servings: 1, category, mealTypes: ["Lunch", "Dinner"],
-    image: row.coverUri || "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80",
-    pantryHave: 0, pantryTotal: ingredients.length,
-    ingredients: ingredients.map((ing: any, idx: number) => ({ id: `${row.id}-${idx}`, name: ing.name || "Ingredient", amount: ing.portion || "", price: 0, inStock: false })),
-    steps,
-  };
-}
+import { mapDishRowToDish } from "@/data/dishMapper";
+import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 
 type MealType = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
@@ -251,7 +233,7 @@ export default function PlanScreen() {
   const loadPlanData = useCallback(async () => {
     try {
       const [dishRows, plannedRows] = await Promise.all([listDishes(), listPlannedMeals()]);
-      setDbDishes(dishRows.map(mapDishRow));
+      setDbDishes(dishRows.map((r) => mapDishRowToDish(r)));
       const map: Record<string, PlannedMeal> = {};
       for (const row of plannedRows) {
         map[`${row.day}-${row.dishName ? "" : ""}`] = map[`${row.day}`] ?? undefined as any;
@@ -486,7 +468,7 @@ export default function PlanScreen() {
                     </View>
                   ) : (
                     <Image
-                      source={{ uri: meal.image }}
+                      source={meal.image ? { uri: meal.image } : DISH_PLACEHOLDER}
                       style={styles.thumbnail}
                       contentFit="cover"
                     />
@@ -600,7 +582,7 @@ export default function PlanScreen() {
                     style={[styles.swapOption, selected && styles.swapOptionSelected]}
                     onPress={() => setSelectedSwapDishId(dish.id)}
                   >
-                    <Image source={{ uri: dish.image }} style={styles.swapOptionImage} contentFit="cover" />
+                    <Image source={dish.image ? { uri: dish.image } : DISH_PLACEHOLDER} style={styles.swapOptionImage} contentFit="cover" />
                     <View style={styles.swapOptionContent}>
                       <Text style={styles.swapOptionTitle} numberOfLines={1}>
                         {dish.title}

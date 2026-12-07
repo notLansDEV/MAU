@@ -22,6 +22,7 @@ import { Colors } from "@/constants/colors";
 
 import type { Entry, EntryChange, MarketSection } from "@/features/budget/types";
 import { entriesStore } from "@/features/budget/entriesStore";
+import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { createCustomCategory, listCustomCategories } from "@/db/repo";
 import {
   ADD_CATEGORIES,
@@ -639,7 +640,7 @@ export default function BudgetScreen() {
           </View>
           {WEEK_DISHES.map((dish) => (
             <View key={dish.id} style={styles.dishRow}>
-              <Image source={{ uri: dish.image }} style={styles.dishImage} contentFit="cover" />
+              <Image source={dish.image ? { uri: dish.image } : DISH_PLACEHOLDER} style={styles.dishImage} contentFit="cover" />
               <View style={styles.dishInfo}>
                 <Text style={styles.dishName}>{dish.name}</Text>
                 <Text style={styles.dishMeta}>{dish.day} · {dish.servings} servings</Text>

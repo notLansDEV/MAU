@@ -21,6 +21,9 @@ export type PalengkeItem = {
   id: string;
   name: string;
   price: number;
+  unit: string;
+  quantity: number;
+  marketSection: string;
   forDish: string;
   bought: boolean;
 };

@@ -16,9 +16,9 @@ export const INITIAL_STOCK: StockItem[] = [
 ];
 
 export const INITIAL_PALENGKE: PalengkeItem[] = [
-  { id: "p1", name: "Pork Belly", price: 120, forDish: "For Pork Sinigang", bought: false },
-  { id: "p2", name: "Kangkong", price: 25, forDish: "For Pork Sinigang", bought: false },
-  { id: "p3", name: "Sinigang Mix", price: 35, forDish: "For Pork Sinigang", bought: false },
+  { id: "p1", name: "Pork Belly", price: 120, unit: "kg", quantity: 1, marketSection: "Karne", forDish: "For Pork Sinigang", bought: false },
+  { id: "p2", name: "Kangkong", price: 25, unit: "bundle", quantity: 1, marketSection: "Gulay", forDish: "For Pork Sinigang", bought: false },
+  { id: "p3", name: "Sinigang Mix", price: 35, unit: "pack", quantity: 1, marketSection: "Condiments", forDish: "For Pork Sinigang", bought: false },
 ];
 
 export const PREMADE_INGREDIENTS = ["Cooking oil", "Eggs", "Soy Sauce"];
@@ -26,4 +26,4 @@ export const DEFAULT_UNITS = ["pcs", "kg", "g", "pack", "bottle", "cup"];
 export const STORAGE_OPTIONS: StorageLocation[] = ["Fridge", "Freezer", "Pantry", "Left Over"];
 export const DETAIL_STORAGE_OPTIONS: StorageLocation[] = ["Fridge", "Left Over", "Pantry", "Other"];
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const MARKET_SECTIONS = ["Gulay & Herbs", "Karne & Staples", "Isda & Seafoods", "Condiments"];
+export const MARKET_SECTIONS = ["Gulay", "Karne", "Isda", "Seafoods", "Condiments"];

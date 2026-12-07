@@ -22,6 +22,7 @@ import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
 import { persistImage } from "@/services/fileStorage";
 import { getSetting, setSetting } from "@/db/repo";
+import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 
 type CreateTab = "Ingredients" | "Cooking Steps";
 
@@ -687,13 +688,7 @@ export default function CreateScreen() {
         <Text style={styles.pageTitle}>Add Family Recipe</Text>
 
         <View style={styles.photoCard}>
-          {coverImageUri ? (
-            <Image source={{ uri: coverImageUri }} style={styles.coverPreview} contentFit="cover" />
-          ) : (
-            <View style={styles.cameraIconWrap}>
-              <Camera color={Colors.primary} size={28} />
-            </View>
-          )}
+          <Image source={coverImageUri ? { uri: coverImageUri } : DISH_PLACEHOLDER} style={styles.coverPreview} contentFit="cover" />
           <Text style={styles.photoTitle}>Dish Cover Photo</Text>
           <Text style={styles.photoSubtitle}>
             Capture with camera or choose from your gallery

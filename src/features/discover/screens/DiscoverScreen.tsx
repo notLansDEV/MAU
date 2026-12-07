@@ -18,39 +18,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "@/constants/colors";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
 import { listDishes } from "@/db/repo";
-import type { DishRow } from "@/db/schema";
-
-function mapDishRow(row: DishRow): Dish {
-  let categories: string[] = [];
-  let ingredients: any[] = [];
-  let steps: string[] = [];
-  try { categories = JSON.parse(row.categoriesJson || "[]"); } catch {}
-  try { ingredients = JSON.parse(row.ingredientsJson || "[]"); } catch {}
-  try { steps = JSON.parse(row.stepsJson || "[]"); } catch {}
-  const category = (categories.includes("Swak P150") ? "Swak P150" : categories.includes("Pantry Match") ? "Pantry Match" : "Ulam") as Dish["category"];
-  return {
-    id: row.id,
-    title: row.name,
-    price: Number(row.budget || 0) || 0,
-    description: categories.filter(Boolean).join(" • ") || "Saved family recipe",
-    minutes: Number(row.cookTime || 0) || 0,
-    prepMinutes: Number(row.prepTime || 0) || 0,
-    servings: 1,
-    category,
-    mealTypes: ["Lunch", "Dinner"],
-    image: row.coverUri || "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80",
-    pantryHave: 0,
-    pantryTotal: ingredients.length,
-    ingredients: ingredients.map((ing: any, idx: number) => ({
-      id: `${row.id}-${idx}`,
-      name: ing.name || "Ingredient",
-      amount: ing.portion || "",
-      price: 0,
-      inStock: false,
-    })),
-    steps,
-  };
-}
+import { mapDishRowToDish } from "@/data/dishMapper";
+import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 
 // Dish data is shared from @/data/dishes
 
@@ -66,7 +35,7 @@ export default function DiscoverScreen() {
   const loadDishes = useCallback(async () => {
     try {
       const rows = await listDishes();
-      const mapped = rows.map(mapDishRow);
+      const mapped = rows.map((r) => mapDishRowToDish(r));
       setDbDishes(mapped);
       if (mapped[0]) {
         setFeaturedDish((prev) => (prev?.id === DISHES[0].id ? mapped[0] : prev));
@@ -249,7 +218,7 @@ export default function DiscoverScreen() {
             >
               <View style={styles.imageWrap}>
                 <Image
-                  source={{ uri: dish.image }}
+                  source={dish.image ? { uri: dish.image } : DISH_PLACEHOLDER}
                   style={styles.cardImage}
                   contentFit="cover"
                 />
