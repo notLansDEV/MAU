@@ -1,4 +1,4 @@
-import { Apple, Banknote, Bus, Car, ChevronDown, CirclePlus, Clock, Coffee, Coins, CreditCard, Droplet, Flame, Fish, Gift, GraduationCap, Heart, Home, Leaf, Lightbulb, Menu, Minus, Pencil, Phone, PiggyBank, Pill, Pizza, Plus, Receipt, ShoppingBag, ShoppingBasket, Smartphone, Target, Trash2, Utensils, Wallet, Wifi, Wrench, X } from "lucide-react-native";
+import { Apple, Banknote, Bus, Car, ChevronDown, CirclePlus, Clock, Coffee, Coins, CreditCard, Droplet, Flame, Fish, Gift, GraduationCap, Heart, Home, Leaf, Lightbulb, Settings, Minus, Pencil, Phone, PiggyBank, Pill, Pizza, Plus, Receipt, ShoppingBag, ShoppingBasket, Smartphone, Target, Trash2, Utensils, Wallet, Wifi, Wrench, X } from "lucide-react-native";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -42,7 +42,7 @@ export default function BudgetScreen() {
   const insets = useSafeAreaInsets();
   const [budget, setBudget] = useState(WEEKLY_BUDGET);
   const [entries, setEntriesLocal] = useState<Entry[]>(entriesStore.get());
-  useEffect(() => entriesStore.subscribe(() => setEntriesLocal(entriesStore.get())), []);
+  useEffect(() => { const unsub = entriesStore.subscribe(() => { setEntriesLocal(entriesStore.get()); }); return () => { unsub(); }; }, []);
   useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
   const setEntries = (next: Entry[] | ((prev: Entry[]) => Entry[])) => entriesStore.set(next);
   const [entriesVisible, setEntriesVisible] = useState(false);
@@ -512,8 +512,8 @@ export default function BudgetScreen() {
               <Text style={styles.budgetLabel}>Budget for today</Text>
               <Text style={styles.budgetValue}>P 10,000</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Open menu" style={styles.menuButton}>
-              <Menu color={Colors.primary} size={28} strokeWidth={2.2} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Open settings" style={styles.menuButton} onPress={() => router.push("/settings")}>
+              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -1295,7 +1295,7 @@ const styles = StyleSheet.create({
   dishTotalValue: { fontSize: 16, fontWeight: "800", color: Colors.primary },
 
   modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
-  modalBackdrop: { ...StyleSheet.absoluteFillObject },
+  modalBackdrop: { ...StyleSheet.absoluteFill },
   modalDismissArea: { flex: 1 },
   sheet: { backgroundColor: Colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 8, maxHeight: "85%" },
   dragHandleArea: { alignItems: "center", paddingVertical: 12, paddingHorizontal: 20 },

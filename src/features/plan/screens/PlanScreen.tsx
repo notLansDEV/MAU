@@ -6,6 +6,7 @@ import {
   Menu,
   Plus,
   Search,
+  Settings,
   ShoppingBasket,
   X,
 } from "lucide-react-native";
@@ -389,11 +390,11 @@ export default function PlanScreen() {
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open menu"
+              accessibilityLabel="Open settings"
               style={styles.menuButton}
               hitSlop={8}
             >
-              <Menu color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>

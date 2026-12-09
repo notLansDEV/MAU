@@ -10,6 +10,7 @@ import {
   Plus,
   Refrigerator,
   Search,
+  Settings,
   UtensilsCrossed,
   X,
 } from "lucide-react-native";
@@ -833,10 +834,10 @@ export default function PantryScreen() {
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open menu"
+              accessibilityLabel="Open settings"
               style={styles.menuButton}
             >
-              <Menu color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -2348,7 +2349,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.5)",
   },
   modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   keyboardWrapper: {
     flex: 1,
@@ -2498,7 +2499,7 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   detailCoverOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.20)",
   },
   detailCoverTopBar: {

@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { Clock, Dices, Menu, Package, Search, Users, X } from "lucide-react-native";
+import { Clock, Dices, Settings, Package, Search, Users, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
   Animated,
@@ -134,11 +134,11 @@ export default function DiscoverScreen() {
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open menu"
+              accessibilityLabel="Open settings"
               style={styles.menuButton}
               hitSlop={8}
             >
-              <Menu color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>

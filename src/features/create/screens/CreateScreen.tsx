@@ -1,5 +1,6 @@
-import { Camera, ImageIcon, Menu, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
+import { Camera, ImageIcon, Settings, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Alert,
@@ -676,11 +677,11 @@ export default function CreateScreen() {
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open menu"
+              accessibilityLabel="Open settings"
               style={styles.menuButton}
               hitSlop={8}
             >
-              <Menu color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>

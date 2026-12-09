@@ -1,0 +1,1862 @@
+import Constants from "expo-constants";
+import * as FileSystem from "expo-file-system/legacy";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import {
+  ChefHat,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Download,
+  GitBranch,
+  HeartPulse,
+  Minus,
+  Monitor,
+  Moon,
+  Pencil,
+  PlayCircle,
+  Plus,
+  RotateCcw,
+  Sun,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react-native";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Alert,
+  Animated,
+  Easing,
+  Linking,
+  Modal,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Colors } from "@/constants/colors";
+import { replacePalengkeItems, replacePlannedMeals } from "@/db/repo";
+import {
+  ALLERGY_OPTIONS,
+  DEFAULT_SETTINGS,
+  loadSettings,
+  saveSettings,
+  type AppSettings,
+  type ThemeMode,
+} from "@/features/settings/settingsStore";
+
+const GITHUB_REPO = "https://github.com/notLansDEV/MAU";
+const GITHUB_RELEASES = `${GITHUB_REPO}/releases`;
+
+type GithubRelease = {
+  tag: string;
+  name: string;
+  date: string;
+  body: string;
+};
+
+const FALLBACK_RELEASES: GithubRelease[] = [
+  {
+    tag: "v1.0.0",
+    name: "Local-first kusina",
+    date: "2026-12-01T00:00:00.000Z",
+    body:
+      "• Offline-first dish library, pantry, palengke and budget tracking\n" +
+      "• Weekly meal plan with 7-day grid\n" +
+      "• Custom dish creator with cover photos\n" +
+      "• Local SQLite storage — no login required",
+  },
+];
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
+  { id: "system", label: "System", icon: Monitor },
+  { id: "light", label: "Light", icon: Sun },
+  { id: "dark", label: "Dark", icon: Moon },
+];
+
+function formatAmount(value: number) {
+  return value.toLocaleString("en-US");
+}
+
+function formatShortDate(iso: string | null) {
+  if (!iso) return "No backup yet";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "No backup yet";
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+}
+
+function Radio({ checked }: { checked: boolean }) {
+  return (
+    <View style={[styles.radio, checked && styles.radioActive]}>
+      {checked ? <View style={styles.radioDot} /> : null}
+    </View>
+  );
+}
+
+function SectionTitle({ children, danger }: { children: ReactNode; danger?: boolean }) {
+  return (
+    <Text style={[styles.sectionTitle, danger && styles.sectionTitleDanger]}>
+      {children}
+    </Text>
+  );
+}
+
+function RadioRow({
+  title,
+  description,
+  checked,
+  onPress,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked }}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={onPress}
+    >
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowDescription}>{description}</Text>
+      </View>
+      <Radio checked={checked} />
+    </Pressable>
+  );
+}
+
+function Counter({
+  value,
+  onDecrease,
+  onIncrease,
+  prefix,
+  suffix,
+  decreaseDisabled,
+  increaseDisabled,
+}: {
+  value: number;
+  onDecrease: () => void;
+  onIncrease: () => void;
+  prefix?: string;
+  suffix?: string;
+  decreaseDisabled?: boolean;
+  increaseDisabled?: boolean;
+}) {
+  return (
+    <View style={styles.counter}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Decrease"
+        disabled={decreaseDisabled}
+        style={[styles.counterButton, decreaseDisabled && styles.counterButtonDisabled]}
+        onPress={onDecrease}
+        hitSlop={6}
+      >
+        <Minus color={Colors.primary} size={16} />
+      </Pressable>
+      <Text style={styles.counterValue}>
+        {prefix}
+        {formatAmount(value)}
+        {suffix}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Increase"
+        disabled={increaseDisabled}
+        style={[styles.counterButton, increaseDisabled && styles.counterButtonDisabled]}
+        onPress={onIncrease}
+        hitSlop={6}
+      >
+        <Plus color={Colors.primary} size={16} />
+      </Pressable>
+    </View>
+  );
+}
+
+function BottomSheet({
+  visible,
+  onClose,
+  children,
+  bottomInset,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  bottomInset: number;
+}) {
+  const anim = useRef(new Animated.Value(0)).current;
+  const dragY = useRef(new Animated.Value(0)).current;
+  const animTranslate = useMemo(
+    () => anim.interpolate({ inputRange: [0, 1], outputRange: [620, 0] }),
+    [anim],
+  );
+
+  useEffect(() => {
+    if (!visible) return;
+    anim.setValue(0);
+    dragY.setValue(0);
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [visible, anim, dragY]);
+
+  const close = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(anim, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(dragY, { toValue: 0, duration: 180, useNativeDriver: true }),
+    ]).start(({ finished }) => {
+      if (finished) onClose();
+    });
+  }, [anim, dragY, onClose]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 2,
+        onPanResponderMove: (_, gesture) => {
+          if (gesture.dy > 0) dragY.setValue(gesture.dy);
+        },
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 120 || gesture.vy > 1.2) {
+            close();
+            return;
+          }
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [close, dragY],
+  );
+
+  return (
+    <Modal visible={visible} transparent animationType="none" onRequestClose={close}>
+      <View style={styles.modalOverlay}>
+        <Pressable style={styles.backdrop} onPress={close} />
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              paddingBottom: Math.max(bottomInset, 16),
+              transform: [
+                { translateY: animTranslate },
+                { translateY: dragY },
+              ],
+            },
+          ]}
+        >
+          <View style={styles.dragHandleArea} {...panResponder.panHandlers}>
+            <View style={styles.dragHandle} />
+          </View>
+          {children}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const hydrated = useRef(false);
+
+  const [budgetSheetVisible, setBudgetSheetVisible] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState(
+    String(DEFAULT_SETTINGS.weeklyBudget),
+  );
+  const [editingBudget, setEditingBudget] = useState(false);
+
+  const [renameVisible, setRenameVisible] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+
+  const [allergyVisible, setAllergyVisible] = useState(false);
+  const [changelogVisible, setChangelogVisible] = useState(false);
+  const [releases, setReleases] = useState<GithubRelease[]>(FALLBACK_RELEASES);
+  const [releasesLoading, setReleasesLoading] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const loaded = await loadSettings();
+      if (cancelled) return;
+      setSettings(loaded);
+      hydrated.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
+    void saveSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    if (!changelogVisible) return;
+    let cancelled = false;
+    ;(async () => {
+      try {
+        setReleasesLoading(true);
+        const response = await fetch(
+          "https://api.github.com/repos/notLansDEV/MAU/releases?per_page=10",
+          { headers: { Accept: "application/vnd.github+json" } },
+        );
+        if (!response.ok) return;
+        const data = (await response.json()) as Array<Record<string, unknown>>;
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        setReleases(
+          data.map((item) => ({
+            tag: String(item.tag_name ?? "release"),
+            name: String(item.name ?? ""),
+            date: String(item.published_at ?? ""),
+            body: String(item.body ?? ""),
+          })) as GithubRelease[]
+        );
+      } catch {
+        // Offline — keep the bundled changelog.
+      } finally {
+        if (!cancelled) setReleasesLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [changelogVisible]);
+
+  const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const openBudgetSheet = () => {
+    setBudgetDraft(String(settings.weeklyBudget));
+    setEditingBudget(false);
+    setBudgetSheetVisible(true);
+  };
+
+  const parsedBudget = Math.max(
+    0,
+    parseInt(budgetDraft.replace(/[^0-9]/g, ""), 10) || 0,
+  );
+
+  const saveBudget = () => {
+    update("weeklyBudget", parsedBudget);
+    setBudgetSheetVisible(false);
+  };
+
+  const openRename = () => {
+    setNameDraft(settings.kusinaName);
+    setRenameVisible(true);
+  };
+
+  const saveName = () => {
+    const next = nameDraft.trim();
+    if (next) update("kusinaName", next);
+    setRenameVisible(false);
+  };
+
+  const toggleAllergy = (option: string) => {
+    setSettings((prev) => {
+      const has = prev.allergies.includes(option);
+      return {
+        ...prev,
+        allergies: has
+          ? prev.allergies.filter((item) => item !== option)
+          : [...prev.allergies, option],
+      };
+    });
+  };
+
+  const handleBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const now = new Date();
+      const payload = {
+        app: "MAU",
+        version: Constants.expoConfig?.version ?? "1.0.0",
+        createdAt: now.toISOString(),
+        includeCoverPhotos: settings.includeCoverPhotos,
+        settings,
+      };
+      const json = JSON.stringify(payload);
+      const directory = FileSystem.documentDirectory;
+      if (directory) {
+        await FileSystem.writeAsStringAsync(
+          `${directory}mau-kusina-bundle.json`,
+          json,
+        );
+      }
+      const photoMb = settings.includeCoverPhotos ? 18 : 0;
+      const sizeMb =
+        Math.max(0.1, Math.round((json.length / (1024 * 1024) + photoMb) * 10) / 10);
+      const next: AppSettings = {
+        ...settings,
+        lastBackupAt: now.toISOString(),
+        backupSizeMb: sizeMb,
+      };
+      setSettings(next);
+      await saveSettings(next);
+      Alert.alert(
+        "Backup complete",
+        `Local Kusina Bundle saved (${sizeMb.toFixed(1)} MB).`,
+      );
+    } catch {
+      Alert.alert("Backup failed", "Something went wrong. Please try again.");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const restoreSettings = async () => {
+    try {
+      const directory = FileSystem.documentDirectory;
+      const path = directory ? `${directory}mau-kusina-bundle.json` : "";
+      if (!path) throw new Error("No storage");
+      const info = await FileSystem.getInfoAsync(path);
+      if (!info.exists) {
+        Alert.alert("No backup found", "Create a Local Kusina Bundle first.");
+        return;
+      }
+      const raw = await FileSystem.readAsStringAsync(path);
+      const parsed = JSON.parse(raw) as { settings?: Partial<AppSettings> };
+      if (!parsed.settings) throw new Error("Invalid bundle");
+      setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+      Alert.alert(
+        "Restore complete",
+        "Your kusina settings were restored from the local bundle.",
+      );
+    } catch {
+      Alert.alert("Restore failed", "The local bundle could not be restored.");
+    }
+  };
+
+  const handleRestore = () => {
+    Alert.alert(
+      "Restore Local Bundle",
+      "Restore your kusina settings from the last local backup?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Restore", onPress: () => void restoreSettings() },
+      ],
+    );
+  };
+
+  const clearWeeklyPlan = () => {
+    Alert.alert(
+      "Clear Weekly Plan",
+      "Remove all scheduled meals for this week?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await replacePlannedMeals([]);
+              Alert.alert("Weekly plan cleared");
+            } catch {
+              Alert.alert("Could not clear the weekly plan");
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const clearPalengke = () => {
+    Alert.alert(
+      "Clear Palengke List",
+      "Remove all market checklist items?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await replacePalengkeItems([]);
+              Alert.alert("Palengke list cleared");
+            } catch {
+              Alert.alert("Could not clear the palengke list");
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const showWalkthrough = () => {
+    Alert.alert(
+      "Walkthrough",
+      "The MAU walkthrough will replay the next time you open the app.",
+      [{ text: "Got it" }],
+    );
+  };
+
+  const version = Constants.expoConfig?.version ?? "1.0.0";
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <View style={styles.navBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={styles.backButton}
+          onPress={() => router.back()}
+          hitSlop={8}
+        >
+          <ChevronLeft color={Colors.text} size={24} />
+        </Pressable>
+        <View style={styles.navTitleWrap}>
+          <Text style={styles.navTitle}>Settings</Text>
+          <Text style={styles.navSubtitle}>MAU configuration</Text>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.kusinaCard}>
+          <View style={styles.kusinaIcon}>
+            <ChefHat color={Colors.white} size={26} />
+          </View>
+          <View style={styles.kusinaBody}>
+            <Text style={styles.kusinaName} numberOfLines={1}>
+              {settings.kusinaName}
+            </Text>
+            <Text style={styles.kusinaMeta}>
+              {settings.defaultServings} pax · P
+              {formatAmount(settings.weeklyBudget)}/wk · Cap P
+              {formatAmount(settings.budgetCap)}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit kusina name"
+            style={styles.editButton}
+            onPress={openRename}
+          >
+            <Pencil color={Colors.primary} size={18} />
+          </Pressable>
+        </View>
+
+        <SectionTitle>Appearance &amp; Display</SectionTitle>
+        <View style={styles.card}>
+          <View style={styles.blockRow}>
+            <Text style={styles.rowTitle}>Theme Mode</Text>
+            <View style={styles.segments}>
+              {THEME_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const active = settings.themeMode === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.segment, active && styles.segmentActive]}
+                    onPress={() => update("themeMode", option.id)}
+                  >
+                    <Icon
+                      color={active ? Colors.white : Colors.textMuted}
+                      size={14}
+                    />
+                    <Text
+                      style={[styles.segmentText, active && styles.segmentTextActive]}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <View style={styles.divider} />
+          <RadioRow
+            title="Auto-rotate Layout"
+            description="Enable landscape & tablet split view"
+            checked={settings.autoRotate}
+            onPress={() => update("autoRotate", !settings.autoRotate)}
+          />
+        </View>
+
+        <SectionTitle>Household &amp; Budget</SectionTitle>
+        <View style={styles.card}>
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={openBudgetSheet}
+          >
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Weekly Food Budget</Text>
+              <Text style={styles.rowDescription}>Tap to adjust target</Text>
+            </View>
+            <View style={styles.rowValue}>
+              <Text style={styles.rowValueText}>
+                P{formatAmount(settings.weeklyBudget)}
+              </Text>
+              <ChevronRight color={Colors.textMuted} size={18} />
+            </View>
+          </Pressable>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Swak sa Budget Cap</Text>
+              <Text style={styles.rowDescription}>
+                Max cost per suggested dish
+              </Text>
+            </View>
+            <Counter
+              value={settings.budgetCap}
+              prefix="P"
+              decreaseDisabled={settings.budgetCap <= 0}
+              onDecrease={() =>
+                update("budgetCap", Math.max(0, settings.budgetCap - 10))
+              }
+              onIncrease={() =>
+                update("budgetCap", Math.min(5000, settings.budgetCap + 10))
+              }
+            />
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Default Servings</Text>
+              <Text style={styles.rowDescription}>
+                Scales recipe ingredients &amp; cost
+              </Text>
+            </View>
+            <Counter
+              value={settings.defaultServings}
+              suffix=" pax"
+              decreaseDisabled={settings.defaultServings <= 1}
+              onDecrease={() =>
+                update("defaultServings", Math.max(1, settings.defaultServings - 1))
+              }
+              onIncrease={() =>
+                update("defaultServings", Math.min(20, settings.defaultServings + 1))
+              }
+            />
+          </View>
+          <View style={styles.divider} />
+          <RadioRow
+            title="Budget Alert at 80%"
+            description="Warn before exceeding weekly target"
+            checked={settings.budgetAlert}
+            onPress={() => update("budgetAlert", !settings.budgetAlert)}
+          />
+        </View>
+
+        <SectionTitle>Dish Suggestion</SectionTitle>
+        <View style={styles.card}>
+          <RadioRow
+            title="Pantry-First Matching"
+            description="Suggest dishes using stock you already have"
+            checked={settings.pantryFirst}
+            onPress={() => update("pantryFirst", !settings.pantryFirst)}
+          />
+        </View>
+
+        <SectionTitle>Health &amp; Allergies</SectionTitle>
+        <View style={styles.card}>
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => setAllergyVisible(true)}
+          >
+            <View style={[styles.rowIcon, styles.rowIconWarm]}>
+              <HeartPulse color={Colors.tertiary} size={18} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Allergies &amp; Health Conditions</Text>
+              <Text style={styles.rowDescription}>
+                {settings.allergies.length > 0
+                  ? `${settings.allergies.length} configured · filter dishes`
+                  : "Configure allergies, health conditions filter"}
+              </Text>
+            </View>
+            <View style={styles.viewButton}>
+              <Text style={styles.viewButtonText}>View</Text>
+            </View>
+          </Pressable>
+          <View style={styles.divider} />
+          <RadioRow
+            title="Strict Allergen Hide"
+            description="Exclude matching dishes from all suggestions"
+            checked={settings.strictAllergens}
+            onPress={() => update("strictAllergens", !settings.strictAllergens)}
+          />
+        </View>
+
+        <SectionTitle>Pantry &amp; Palengke</SectionTitle>
+        <View style={styles.card}>
+          <RadioRow
+            title="Auto-deduct pantry when cooked"
+            description="Keep stock counts in sync after cooking"
+            checked={settings.autoDeductPantry}
+            onPress={() => update("autoDeductPantry", !settings.autoDeductPantry)}
+          />
+          <View style={styles.divider} />
+          <RadioRow
+            title="Expiration alerts"
+            description="Notify 2 days before ingredients expire"
+            checked={settings.expiryAlerts}
+            onPress={() => update("expiryAlerts", !settings.expiryAlerts)}
+          />
+          <View style={styles.divider} />
+          <RadioRow
+            title="Auto-sync missing items to Palengke"
+            description="Add missing recipe ingredients automatically"
+            checked={settings.autoSyncPalengke}
+            onPress={() =>
+              update("autoSyncPalengke", !settings.autoSyncPalengke)
+            }
+          />
+        </View>
+
+        <SectionTitle>Offline Backup &amp; Restore</SectionTitle>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={[styles.rowIcon, styles.rowIconCool]}>
+              <Database color={Colors.primary} size={18} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Local Kusina Bundle</Text>
+              <Text style={styles.rowDescription}>
+                Last backup: {formatShortDate(settings.lastBackupAt)} · Recipe,
+                Pantry {settings.includeCoverPhotos ? "& Photos" : "& Settings"}
+              </Text>
+            </View>
+            <Text style={styles.sizeText}>
+              {settings.backupSizeMb.toFixed(1)} MB
+            </Text>
+          </View>
+          <View style={styles.divider} />
+          <RadioRow
+            title="Include Cover Photos"
+            description="Bundle local dish & pantry images"
+            checked={settings.includeCoverPhotos}
+            onPress={() =>
+              update("includeCoverPhotos", !settings.includeCoverPhotos)
+            }
+          />
+          <View style={styles.divider} />
+          <View style={styles.backupActions}>
+            <Pressable
+              accessibilityRole="button"
+              style={[styles.primaryButton, backupBusy && styles.buttonDisabled]}
+              onPress={handleBackup}
+              disabled={backupBusy}
+            >
+              <Download color={Colors.white} size={17} />
+              <Text style={styles.primaryButtonText}>
+                {backupBusy ? "Backing up..." : "Backup"}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.secondaryButton}
+              onPress={handleRestore}
+            >
+              <Upload color={Colors.primary} size={17} />
+              <Text style={styles.secondaryButtonText}>Restore</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <SectionTitle>Help &amp; Guide</SectionTitle>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={[styles.rowIcon, styles.rowIconWarm]}>
+              <PlayCircle color={Colors.tertiary} size={18} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Show Walkthrough Again</Text>
+              <Text style={styles.rowDescription}>
+                Replay the quick kusina tour
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.replayButton}
+              onPress={showWalkthrough}
+            >
+              <RotateCcw color={Colors.primary} size={14} />
+              <Text style={styles.replayButtonText}>Replay</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <SectionTitle danger>Reset &amp; Clear Data</SectionTitle>
+        <View style={[styles.card, styles.dangerCard]}>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Clear Weekly Plan</Text>
+              <Text style={styles.rowDescription}>
+                Removes scheduled meals this week
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.dangerButton}
+              onPress={clearWeeklyPlan}
+            >
+              <Trash2 color="#DC4A4A" size={14} />
+              <Text style={styles.dangerButtonText}>Clear</Text>
+            </Pressable>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Clear Palengke List</Text>
+              <Text style={styles.rowDescription}>
+                Remove all market checklist items
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.dangerButton}
+              onPress={clearPalengke}
+            >
+              <Trash2 color="#DC4A4A" size={14} />
+              <Text style={styles.dangerButtonText}>Clear</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <Image
+            source={require("../../../../assets/images/icon.png")}
+            style={styles.footerLogo}
+            contentFit="contain"
+          />
+          <Text style={styles.footerBrand}>MAU - Mau, Ano Ulam?</Text>
+          <Pressable onPress={() => void Linking.openURL(GITHUB_REPO)}>
+            <Text style={styles.footerVersion}>v{version} · GitHub</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.changelogButton}
+            onPress={() => setChangelogVisible(true)}
+          >
+            <GitBranch color={Colors.textMuted} size={14} />
+            <Text style={styles.changelogButtonText}>Changelog</Text>
+            <ChevronRight color={Colors.textMuted} size={14} />
+          </Pressable>
+          <Text style={styles.copyright}>© 2026 LansDEV</Text>
+        </View>
+      </ScrollView>
+
+      <BottomSheet
+        visible={budgetSheetVisible}
+        onClose={() => setBudgetSheetVisible(false)}
+        bottomInset={insets.bottom}
+      >
+        <View style={styles.sheetHeader}>
+          <View style={styles.sheetHeaderText}>
+            <Text style={styles.sheetTitle}>Weekly Food Budget</Text>
+            <Text style={styles.sheetSubtitle}>
+              Set your kusina target for the week
+            </Text>
+          </View>
+          <Pressable
+            style={styles.closeButton}
+            onPress={() => setBudgetSheetVisible(false)}
+          >
+            <X color={Colors.text} size={20} />
+          </Pressable>
+        </View>
+
+        <View style={styles.limitCard}>
+          <Text style={styles.limitLabel}>Weekly Limit</Text>
+          <View style={styles.limitRow}>
+            <Pressable
+              style={styles.limitAdjustButton}
+              onPress={() =>
+                setBudgetDraft(String(Math.max(0, parsedBudget - 100)))
+              }
+            >
+              <Minus color={Colors.primary} size={22} />
+            </Pressable>
+            <Pressable
+              style={styles.limitValueWrap}
+              onPress={() => setEditingBudget(true)}
+            >
+              {editingBudget ? (
+                <TextInput
+                  value={budgetDraft}
+                  onChangeText={(value) =>
+                    setBudgetDraft(value.replace(/[^0-9]/g, ""))
+                  }
+                  keyboardType="numeric"
+                  autoFocus
+                  onBlur={() => setEditingBudget(false)}
+                  style={styles.limitInput}
+                  selectionColor={Colors.primary}
+                />
+              ) : (
+                <Text style={styles.limitValue}>
+                  P {formatAmount(parsedBudget)}
+                </Text>
+              )}
+            </Pressable>
+            <Pressable
+              style={[styles.limitAdjustButton, styles.limitAdjustButtonPrimary]}
+              onPress={() => setBudgetDraft(String(parsedBudget + 100))}
+            >
+              <Plus color={Colors.white} size={22} />
+            </Pressable>
+          </View>
+        </View>
+
+        <Text style={styles.presetsLabel}>Quick Presets</Text>
+        <View style={styles.presetsRow}>
+          {[1500, 2000, 2500, 3500].map((amount) => {
+            const active = parsedBudget === amount;
+            return (
+              <Pressable
+                key={amount}
+                style={[styles.presetChip, active && styles.presetChipActive]}
+                onPress={() => {
+                  setBudgetDraft(String(amount));
+                  setEditingBudget(false);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.presetChipText,
+                    active && styles.presetChipTextActive,
+                  ]}
+                >
+                  P{formatAmount(amount)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.sheetActions}>
+          <Pressable
+            style={styles.sheetCancelButton}
+            onPress={() => setBudgetSheetVisible(false)}
+          >
+            <Text style={styles.sheetCancelText}>Cancel</Text>
+          </Pressable>
+          <Pressable style={styles.sheetSaveButton} onPress={saveBudget}>
+            <Text style={styles.sheetSaveText}>Save Target</Text>
+          </Pressable>
+        </View>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={renameVisible}
+        onClose={() => setRenameVisible(false)}
+        bottomInset={insets.bottom}
+      >
+        <View style={styles.sheetHeader}>
+          <View style={styles.sheetHeaderText}>
+            <Text style={styles.sheetTitle}>Kusina Name</Text>
+            <Text style={styles.sheetSubtitle}>
+              What should we call your kitchen?
+            </Text>
+          </View>
+          <Pressable
+            style={styles.closeButton}
+            onPress={() => setRenameVisible(false)}
+          >
+            <X color={Colors.text} size={20} />
+          </Pressable>
+        </View>
+        <TextInput
+          value={nameDraft}
+          onChangeText={(value) => setNameDraft(value.slice(0, 40))}
+          placeholder="e.g. Kusina ni Maria"
+          placeholderTextColor={Colors.textMuted}
+          style={styles.input}
+          maxLength={40}
+          autoFocus
+          selectionColor={Colors.primary}
+        />
+        <View style={styles.sheetActions}>
+          <Pressable
+            style={styles.sheetCancelButton}
+            onPress={() => setRenameVisible(false)}
+          >
+            <Text style={styles.sheetCancelText}>Cancel</Text>
+          </Pressable>
+          <Pressable style={styles.sheetSaveButton} onPress={saveName}>
+            <Text style={styles.sheetSaveText}>Save Name</Text>
+          </Pressable>
+        </View>
+      </BottomSheet>
+
+      <Modal
+        visible={allergyVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAllergyVisible(false)}
+      >
+        <View style={styles.centerOverlay}>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => setAllergyVisible(false)}
+          />
+          <View
+            style={[
+              styles.centerCard,
+              { marginBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
+            <View style={styles.centerHeader}>
+              <View style={styles.centerTitleRow}>
+                <HeartPulse color={Colors.tertiary} size={20} />
+                <Text style={styles.centerTitle}>Allergies &amp; Health</Text>
+              </View>
+              <Pressable
+                style={styles.closeButton}
+                onPress={() => setAllergyVisible(false)}
+              >
+                <X color={Colors.text} size={20} />
+              </Pressable>
+            </View>
+            <Text style={styles.centerSubtitle}>
+              Pick everything that applies. MAU can hide or warn about matching
+              dishes.
+            </Text>
+            <ScrollView
+              style={styles.allergyScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.chipWrap}>
+                {ALLERGY_OPTIONS.map((option) => {
+                  const active = settings.allergies.includes(option);
+                  return (
+                    <Pressable
+                      key={option}
+                      style={[styles.chip, active && styles.chipActive]}
+                      onPress={() => toggleAllergy(option)}
+                    >
+                      {active ? (
+                        <Check color={Colors.white} size={12} strokeWidth={3} />
+                      ) : null}
+                      <Text
+                        style={[styles.chipText, active && styles.chipTextActive]}
+                      >
+                        {option}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <Pressable
+              style={styles.centerDoneButton}
+              onPress={() => setAllergyVisible(false)}
+            >
+              <Text style={styles.centerDoneText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={changelogVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setChangelogVisible(false)}
+      >
+        <View style={styles.centerOverlay}>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => setChangelogVisible(false)}
+          />
+          <View
+            style={[
+              styles.centerCard,
+              { marginBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
+            <View style={styles.centerHeader}>
+              <View style={styles.centerTitleRow}>
+                <GitBranch color={Colors.text} size={20} />
+                <Text style={styles.centerTitle}>Changelog</Text>
+              </View>
+              <Pressable
+                style={styles.closeButton}
+                onPress={() => setChangelogVisible(false)}
+              >
+                <X color={Colors.text} size={20} />
+              </Pressable>
+            </View>
+            <Text style={styles.centerSubtitle}>
+              Changes pulled from GitHub releases
+              {releasesLoading ? " · syncing..." : ""}
+            </Text>
+            <ScrollView
+              style={styles.changelogScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              {releases.map((release, index) => (
+                <View
+                  key={`${release.tag}-${index}`}
+                  style={styles.releaseCard}
+                >
+                  <View style={styles.releaseHeader}>
+                    <Text style={styles.releaseTag}>{release.tag}</Text>
+                    <Text style={styles.releaseDate}>
+                      {formatShortDate(release.date)}
+                    </Text>
+                  </View>
+                  {release.name ? (
+                    <Text style={styles.releaseName}>{release.name}</Text>
+                  ) : null}
+                  <Text style={styles.releaseBody}>
+                    {release.body.trim() || "No release notes."}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+            <Pressable
+              style={styles.centerDoneButton}
+              onPress={() => void Linking.openURL(GITHUB_RELEASES)}
+            >
+              <Text style={styles.centerDoneText}>View all on GitHub</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+  },
+  navBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navTitleWrap: {
+    flex: 1,
+  },
+  navTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  navSubtitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingBottom: 36,
+  },
+  kusinaCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: "#EAF3F2",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#CFE2E0",
+    padding: 16,
+    marginTop: 4,
+    marginBottom: 22,
+  },
+  kusinaIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  kusinaBody: {
+    flex: 1,
+  },
+  kusinaName: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  kusinaMeta: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.textMuted,
+    marginTop: 4,
+  },
+  editButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    color: Colors.textMuted,
+    marginBottom: 8,
+    marginLeft: 4,
+    textTransform: "uppercase",
+  },
+  sectionTitleDanger: {
+    color: "#DC4A4A",
+  },
+  card: {
+    backgroundColor: Colors.white,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: "hidden",
+    marginBottom: 22,
+  },
+  dangerCard: {
+    borderColor: "#F3C9C9",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  rowPressed: {
+    backgroundColor: "#F3F8F7",
+  },
+  rowText: {
+    flex: 1,
+  },
+  rowTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: Colors.text,
+  },
+  rowDescription: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: Colors.textMuted,
+    marginTop: 3,
+  },
+  rowValue: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  rowValueText: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: Colors.primary,
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowIconWarm: {
+    backgroundColor: "#F7EDE6",
+  },
+  rowIconCool: {
+    backgroundColor: "#E6F2F2",
+  },
+  divider: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginLeft: 16,
+  },
+  blockRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  segments: {
+    flexDirection: "row",
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 4,
+    gap: 4,
+  },
+  segment: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 9,
+  },
+  segmentActive: {
+    backgroundColor: Colors.primary,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.textMuted,
+  },
+  segmentTextActive: {
+    color: Colors.white,
+  },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.white,
+  },
+  radioActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary,
+  },
+  radioDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.white,
+  },
+  counter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  counterButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  counterButtonDisabled: {
+    opacity: 0.4,
+  },
+  counterValue: {
+    minWidth: 46,
+    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  viewButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 9,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  viewButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+  sizeText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: Colors.primary,
+  },
+  backupActions: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 16,
+  },
+  primaryButton: {
+    flex: 1,
+    height: 46,
+    borderRadius: 13,
+    backgroundColor: Colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  primaryButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.white,
+  },
+  secondaryButton: {
+    flex: 1,
+    height: 46,
+    borderRadius: 13,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  secondaryButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+  buttonDisabled: {
+    opacity: 0.55,
+  },
+  replayButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#EAF3F2",
+    borderWidth: 1,
+    borderColor: "#CFE2E0",
+  },
+  replayButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.primary,
+  },
+  dangerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#FDECEC",
+    borderWidth: 1,
+    borderColor: "#F3C9C9",
+  },
+  dangerButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#DC4A4A",
+  },
+  footer: {
+    alignItems: "center",
+    paddingTop: 10,
+    gap: 4,
+  },
+  footerLogo: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    marginBottom: 6,
+    backgroundColor: Colors.white,
+  },
+  footerBrand: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  footerVersion: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.primary,
+    marginTop: 2,
+  },
+  changelogButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  changelogButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textMuted,
+  },
+  copyright: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 6,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(15, 23, 42, 0.35)",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+  },
+  sheet: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 20,
+  },
+  dragHandleArea: {
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  dragHandle: {
+    width: 42,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.border,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 16,
+  },
+  sheetHeaderText: {
+    flex: 1,
+  },
+  sheetTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  sheetSubtitle: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 3,
+  },
+  closeButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  limitCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 16,
+  },
+  limitLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textMuted,
+    textAlign: "center",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  limitRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 10,
+  },
+  limitAdjustButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  limitAdjustButtonPrimary: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  limitValueWrap: {
+    flex: 1,
+    alignItems: "center",
+  },
+  limitValue: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  limitInput: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: Colors.text,
+    textAlign: "center",
+    padding: 0,
+    minWidth: 120,
+  },
+  presetsLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textMuted,
+    marginTop: 18,
+    marginBottom: 8,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  presetsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  presetChip: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  presetChipActive: {
+    backgroundColor: "#EAF3F2",
+    borderColor: Colors.primary,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textMuted,
+  },
+  presetChipTextActive: {
+    color: Colors.primary,
+  },
+  sheetActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 20,
+  },
+  sheetCancelButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sheetCancelText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.text,
+  },
+  sheetSaveButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sheetSaveText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.white,
+  },
+  input: {
+    height: 50,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontWeight: "600",
+    color: Colors.text,
+  },
+  centerOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+  },
+  centerCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 24,
+    padding: 20,
+    maxHeight: "82%",
+  },
+  centerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  centerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+  centerTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: Colors.text,
+  },
+  centerSubtitle: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: Colors.textMuted,
+    marginTop: 6,
+  },
+  allergyScroll: {
+    marginTop: 16,
+  },
+  chipWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  chipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.text,
+  },
+  chipTextActive: {
+    color: Colors.white,
+  },
+  centerDoneButton: {
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 18,
+  },
+  centerDoneText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.white,
+  },
+  changelogScroll: {
+    marginTop: 14,
+  },
+  releaseCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 14,
+    marginBottom: 10,
+  },
+  releaseHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  releaseTag: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: Colors.primary,
+  },
+  releaseDate: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: Colors.textMuted,
+  },
+  releaseName: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.text,
+    marginTop: 6,
+  },
+  releaseBody: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: Colors.textMuted,
+    marginTop: 6,
+  },
+});

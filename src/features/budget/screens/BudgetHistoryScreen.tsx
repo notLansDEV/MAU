@@ -60,7 +60,7 @@ const YEARS = [2023,2024,2025,2026,2027,2028,2029,2030,2031,2032,2033,2034];
 export default function BudgetHistoryScreen() {
   const insets = useSafeAreaInsets();
   const [storeEntries, setStoreEntries] = useState<Entry[]>(entriesStore.get());
-  useEffect(() => entriesStore.subscribe(() => setStoreEntries(entriesStore.get())), []);
+  useEffect(() => { const unsub = entriesStore.subscribe(() => { setStoreEntries(entriesStore.get()); }); return () => { unsub(); }; }, []);
   useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
   const items: HistoryItem[] = storeEntries.map((e) => {
     const meta = e.kind === "expense" ? SECTION_META[e.section as keyof typeof SECTION_META] : null;
@@ -75,7 +75,7 @@ export default function BudgetHistoryScreen() {
       month: "December 2026",
       was: e.kind === "add" ? Math.max(0, 500 - e.amount) : undefined,
       now: e.kind === "add" ? 500 : undefined,
-      leftAfter: e.kind === "minus" ? Math.max(0, 500 - e.amount) : undefined,
+      leftAfter: e.kind !== "add" ? Math.max(0, 500 - e.amount) : undefined,
       icon,
       color,
     };
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
   entryActionTextDanger: { color: "#DC4A4A" },
   modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" },
   centerModalOverlay: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.35)", padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFillObject },
+  backdrop: { ...StyleSheet.absoluteFill },
   sheet: { backgroundColor: Colors.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16 },
   centerSheet: { width: "100%", maxWidth: 420, backgroundColor: Colors.white, borderRadius: 20, padding: 16 },
   dragHandleArea: { alignItems: "center", paddingVertical: 8 },
