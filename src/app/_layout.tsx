@@ -45,10 +45,7 @@ function RootNavigator() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="dish/[id]" />
-        <Stack.Screen name="budget-history" />
-        <Stack.Screen name="health-allergies" />
         <Stack.Screen name="settings" />
-        <Stack.Screen name="all-dishes" />
       </Stack>
       <Toaster />
     </>

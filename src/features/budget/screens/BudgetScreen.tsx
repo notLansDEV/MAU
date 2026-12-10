@@ -1170,7 +1170,7 @@ export default function BudgetScreen() {
               style={styles.historyBtn}
               onPress={() => {
                 closeEntriesModal();
-                setTimeout(() => router.push("/budget-history"), 220);
+                setTimeout(() => router.push("/(tabs)/budget/history" as any), 220);
               }}
             >
               <Text style={styles.historyBtnText}>Open full history</Text>

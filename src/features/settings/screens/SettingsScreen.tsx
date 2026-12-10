@@ -732,7 +732,7 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel="View all dishes"
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-            onPress={() => router.push("/all-dishes" as any)}
+            onPress={() => router.push("/settings/all-dishes" as any)}
           >
             <View style={[styles.rowIcon, styles.rowIconCool]}>
               <ChefHat color={colors.primary} size={18} />
@@ -751,7 +751,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <Pressable
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-            onPress={() => router.push("/health-allergies")}
+            onPress={() => router.push("/settings/health-allergies")}
           >
             <View style={[styles.rowIcon, styles.rowIconWarm]}>
               <HeartPulse color={colors.tertiary} size={18} />
