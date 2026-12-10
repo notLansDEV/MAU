@@ -23,8 +23,21 @@ export async function listDishes() {
   return db.select().from(dishes).orderBy(desc(dishes.createdAt));
 }
 
+export async function getDish(id: string) {
+  const rows = await db.select().from(dishes).where(eq(dishes.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
 export async function createDish(row: NewDishRow) {
   await db.insert(dishes).values(row);
+}
+
+export async function updateDish(id: string, row: Partial<NewDishRow>) {
+  await db.update(dishes).set(row).where(eq(dishes.id, id));
+}
+
+export async function deleteDish(id: string) {
+  await db.delete(dishes).where(eq(dishes.id, id));
 }
 
 export async function listPlannedMeals() {

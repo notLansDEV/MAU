@@ -23,7 +23,7 @@ import {
   Upload,
   X,
 } from "lucide-react-native";
-import { toast } from "sonner";
+import { toast } from "sonner-native";
 import {
   useCallback,
   useEffect,
@@ -33,7 +33,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Alert,
   Animated,
   Easing,
   Linking,
@@ -331,6 +330,7 @@ export default function SettingsScreen() {
 
   const [renameVisible, setRenameVisible] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
+  const [confirm, setConfirm] = useState<{ title: string; message: string; confirmLabel: string; destructive?: boolean; onConfirm: () => void } | null>(null);
 
   const [changelogVisible, setChangelogVisible] = useState(false);
   const [releases, setReleases] = useState<GithubRelease[]>(FALLBACK_RELEASES);
@@ -460,12 +460,9 @@ export default function SettingsScreen() {
       };
       setSettings(next);
       await saveSettings(next);
-      Alert.alert(
-        "Backup complete",
-        `Local Kusina Bundle saved (${sizeMb.toFixed(1)} MB).`,
-      );
+      toast.success(`Backup complete (${sizeMb.toFixed(1)} MB)`);
     } catch {
-      Alert.alert("Backup failed", "Something went wrong. Please try again.");
+      toast.error("Backup failed");
     } finally {
       setBackupBusy(false);
     }
@@ -478,7 +475,7 @@ export default function SettingsScreen() {
       if (!path) throw new Error("No storage");
       const info = await FileSystem.getInfoAsync(path);
       if (!info.exists) {
-        Alert.alert("No backup found", "Create a Local Kusina Bundle first.");
+        toast.error("No backup found");
         return;
       }
       const raw = await FileSystem.readAsStringAsync(path);
@@ -488,98 +485,77 @@ export default function SettingsScreen() {
       setSettings(restored);
       setThemeMode(restored.themeMode);
       setAutoRotate(restored.autoRotate);
-      Alert.alert(
-        "Restore complete",
-        "Your kusina settings were restored from the local bundle.",
-      );
+      toast.success("Settings restored");
     } catch {
-      Alert.alert("Restore failed", "The local bundle could not be restored.");
+      toast.error("Restore failed");
     }
   };
 
   const handleRestore = () => {
-    Alert.alert(
-      "Restore Local Bundle",
-      "Restore your kusina settings from the last local backup?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Restore", onPress: () => void restoreSettings() },
-      ],
-    );
+    setConfirm({
+      title: "Restore Local Bundle",
+      message: "Restore your kusina settings from the last local backup?",
+      confirmLabel: "Restore",
+      onConfirm: () => { setConfirm(null); void restoreSettings(); },
+    });
   };
 
   const clearWeeklyPlan = () => {
-    Alert.alert(
-      "Clear Weekly Plan",
-      "Remove all scheduled meals for this week?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clear",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await replacePlannedMeals([]);
-              Alert.alert("Weekly plan cleared");
-            } catch {
-              Alert.alert("Could not clear the weekly plan");
-            }
-          },
-        },
-      ],
-    );
+    setConfirm({
+      title: "Clear Weekly Plan",
+      message: "Remove all scheduled meals for this week?",
+      confirmLabel: "Clear",
+      destructive: true,
+      onConfirm: async () => {
+        setConfirm(null);
+        try {
+          await replacePlannedMeals([]);
+          toast.success("Weekly plan cleared");
+        } catch {
+          toast.error("Could not clear weekly plan");
+        }
+      },
+    });
   };
 
   const clearPalengke = () => {
-    Alert.alert(
-      "Clear Palengke List",
-      "Remove all market checklist items?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clear",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await replacePalengkeItems([]);
-              Alert.alert("Palengke list cleared");
-            } catch {
-              Alert.alert("Could not clear the palengke list");
-            }
-          },
-        },
-      ],
-    );
+    setConfirm({
+      title: "Clear Palengke List",
+      message: "Remove all market checklist items?",
+      confirmLabel: "Clear",
+      destructive: true,
+      onConfirm: async () => {
+        setConfirm(null);
+        try {
+          await replacePalengkeItems([]);
+          toast.success("Palengke list cleared");
+        } catch {
+          toast.error("Could not clear palengke list");
+        }
+      },
+    });
   };
 
   const clearPantry = () => {
-    Alert.alert(
-      "Clear Pantry List",
-      "Remove all pantry items?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clear",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await replaceStockItems([]);
-              Alert.alert("Pantry list cleared");
-            } catch {
-              Alert.alert("Could not clear the pantry list");
-            }
-          },
-        },
-      ],
-    );
+    setConfirm({
+      title: "Clear Pantry List",
+      message: "Remove all pantry items?",
+      confirmLabel: "Clear",
+      destructive: true,
+      onConfirm: async () => {
+        setConfirm(null);
+        try {
+          await replaceStockItems([]);
+          toast.success("Pantry list cleared");
+        } catch {
+          toast.error("Could not clear pantry list");
+        }
+      },
+    });
   };
 
   const showWalkthrough = () => {
-    Alert.alert(
-      "Walkthrough",
-      "The MAU walkthrough will replay the next time you open the app.",
-      [{ text: "Got it" }],
-    );
+    toast("Walkthrough will replay next time you open the app");
   };
 
   const version = Constants.expoConfig?.version ?? "1.0.0";
@@ -751,6 +727,24 @@ export default function SettingsScreen() {
             checked={settings.pantryFirst}
             onPress={() => update("pantryFirst", !settings.pantryFirst)}
           />
+          <View style={styles.divider} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="View all dishes"
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => router.push("/all-dishes" as any)}
+          >
+            <View style={[styles.rowIcon, styles.rowIconCool]}>
+              <ChefHat color={colors.primary} size={18} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>All Dishes</Text>
+              <Text style={styles.rowDescription}>Browse, edit, or delete your saved dishes</Text>
+            </View>
+            <View style={styles.viewButton}>
+              <Text style={styles.viewButtonText}>View</Text>
+            </View>
+          </Pressable>
         </View>
 
         <SectionTitle>Health &amp; Allergies</SectionTitle>
@@ -1391,6 +1385,46 @@ function createStyles(colors: AppColors) {
     borderRadius: 4,
     backgroundColor: colors.white,
   },
+  confirmOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  confirmCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: colors.white,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  confirmTitle: { fontSize: 20, fontWeight: "800", color: colors.text },
+  confirmText: { fontSize: 14, lineHeight: 20, color: colors.textMuted, marginTop: 8 },
+  confirmActions: { flexDirection: "row", gap: 10, marginTop: 18 },
+  confirmCancel: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmCancelText: { fontSize: 14, fontWeight: "700", color: colors.text },
+  confirmAction: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmActionDanger: { backgroundColor: "#DC4A4A" },
+  confirmActionText: { fontSize: 14, fontWeight: "700", color: colors.white },
   counter: {
     flexDirection: "row",
     alignItems: "center",

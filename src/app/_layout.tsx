@@ -3,6 +3,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { Toaster } from "sonner-native";
 
 import { initDatabase } from "@/db";
 import { seedDatabase } from "@/db/seed/seedDatabase";
@@ -46,15 +48,19 @@ function RootNavigator() {
         <Stack.Screen name="budget-history" />
         <Stack.Screen name="health-allergies" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="all-dishes" />
       </Stack>
+      <Toaster />
     </>
   );
 }
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <RootNavigator />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <RootNavigator />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

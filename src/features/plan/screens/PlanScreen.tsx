@@ -26,6 +26,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { router } from "expo-router";
+import { toast } from "sonner-native";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -313,8 +314,10 @@ export default function PlanScreen() {
         createdAt: now,
         updatedAt: now,
       });
+      toast.success(`Swapped ${swapMeal.meal} to ${chosen.title}`);
     } catch (e) {
       console.warn("Failed to save planned meal", e);
+      toast.error("Could not save swapped dish");
     }
     closeSwapModal();
   };

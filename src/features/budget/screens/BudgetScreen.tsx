@@ -20,6 +20,7 @@ import Svg, { Circle, G, Line } from "react-native-svg";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
+import { toast } from "sonner-native";
 
 import type { Entry, EntryChange, MarketSection } from "@/features/budget/types";
 import { entriesStore } from "@/features/budget/entriesStore";
@@ -428,6 +429,7 @@ export default function BudgetScreen() {
     setBudget((b) => b + amount);
     setAddAmount(""); setAddDesc(""); setAddCategory("income");
     closeAddModal();
+    toast.success("Budget added");
   };
 
   const saveMinus = () => {
@@ -448,6 +450,7 @@ export default function BudgetScreen() {
     ]);
     setMinusAmount(""); setMinusDesc(""); setMinusCategory("gulay");
     closeMinusModal();
+    toast.success("Spending added");
   };
 
   const totalSpent = useMemo(() => entries.filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entries]);

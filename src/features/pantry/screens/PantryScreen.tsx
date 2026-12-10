@@ -36,6 +36,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
+import { toast } from "sonner-native";
 import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 import { entriesStore } from "@/features/budget/entriesStore";
 
@@ -428,6 +429,7 @@ export default function PantryScreen() {
             : item,
         ),
       );
+      toast.success("Palengke item updated");
     } else {
       setPalengkeItems((current) => [
         ...current,
@@ -442,6 +444,7 @@ export default function PantryScreen() {
           bought: false,
         },
       ]);
+      toast.success("Item added to Palengke list");
     }
     resetPalengkeForm();
     closeAddPalengke();
@@ -784,6 +787,7 @@ export default function PantryScreen() {
     };
 
     setStockItems((current) => [...current, newItem]);
+    toast.success("Stock added");
     resetForm();
     closeAddStock();
   };
@@ -909,7 +913,7 @@ export default function PantryScreen() {
               filteredStock.map((item) => {
                 const badge = statusStyle(item.status);
                 return (
-                  <SwipeToDelete key={item.id} onDelete={() => setStockItems((c) => c.filter((s) => s.id !== item.id))}>
+                  <SwipeToDelete key={item.id} onDelete={() => { setStockItems((c) => c.filter((s) => s.id !== item.id)); toast.success("Stock deleted"); }}>
                     <Pressable style={styles.stockCard} onPress={() => openDetail(item)}>
                       <View style={styles.stockTopRow}>
                         <Image
@@ -1020,7 +1024,7 @@ export default function PantryScreen() {
                 </View>
               ) : (
                 filteredPalengke.map((item) => (
-                  <SwipeToDelete key={item.id} radius={0} onDelete={() => setPalengkeItems((c) => c.filter((p) => p.id !== item.id))}>
+                  <SwipeToDelete key={item.id} radius={0} onDelete={() => { setPalengkeItems((c) => c.filter((p) => p.id !== item.id)); toast.success("Palengke item deleted"); }}>
                     <View style={styles.receiptItem}>
                       <Pressable
                         onPress={() => toggleBought(item.id)}

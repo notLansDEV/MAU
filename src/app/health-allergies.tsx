@@ -22,6 +22,7 @@ import {
   saveSettings,
   type AppSettings,
 } from "@/features/settings/settingsStore";
+import { toast } from "sonner-native";
 
 const isNewArchitecture = Boolean(
   (globalThis as { nativeFabricUIManager?: unknown }).nativeFabricUIManager,
@@ -161,10 +162,12 @@ export default function HealthAllergiesScreen() {
       return next;
     });
     setCustomIngredient("");
+    toast.success("Custom ingredient added");
   };
 
   const handleSavePreferences = async () => {
     await saveSettings(settings);
+    toast.success("Preferences saved");
     router.back();
   };
 

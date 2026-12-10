@@ -1,9 +1,8 @@
 import { Camera, ImageIcon, Settings, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -23,10 +22,11 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
 import { persistImage } from "@/services/fileStorage";
-import { getSetting, setSetting } from "@/db/repo";
+import { getDish, getSetting, setSetting, updateDish } from "@/db/repo";
 import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { toast } from "sonner-native";
 
 type CreateTab = "Ingredients" | "Cooking Steps";
 
@@ -270,6 +270,8 @@ function createStepRowStyles(colors: AppColors) {
 export default function CreateScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { editDishId } = useLocalSearchParams<{ editDishId?: string }>();
+  const [editingDishId, setEditingDishId] = useState<string | null>(null);
   const [dishName, setDishName] = useState("");
   const [coverImageUri, setCoverImageUri] = useState("");
   const [saving, setSaving] = useState(false);
@@ -382,7 +384,7 @@ export default function CreateScreen() {
       const ImagePicker = await import("expo-image-picker");
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Permission needed", "Allow gallery access to choose a cover photo.");
+        toast.error("Allow gallery access to choose a cover photo.");
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -396,7 +398,7 @@ export default function CreateScreen() {
         setCoverImageUri(savedUri);
       }
     } catch {
-      Alert.alert("Gallery unavailable", "Install expo-image-picker to choose a photo from gallery.");
+      toast.error("Gallery unavailable");
     }
   };
 
@@ -405,7 +407,7 @@ export default function CreateScreen() {
       const ImagePicker = await import("expo-image-picker");
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Permission needed", "Allow camera access to take a cover photo.");
+        toast.error("Allow camera access to take a cover photo.");
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -419,21 +421,67 @@ export default function CreateScreen() {
         setCoverImageUri(savedUri);
       }
     } catch {
-      Alert.alert("Camera unavailable", "Install expo-image-picker to take a photo.");
+      toast.error("Camera unavailable");
     }
   };
+
+  useEffect(() => {
+    const id = typeof editDishId === "string" ? editDishId : "";
+    if (!id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const row = await getDish(id);
+        if (!row || cancelled) return;
+        setEditingDishId(row.id);
+        setDishName(row.name ?? "");
+        setCoverImageUri(row.coverUri ?? "");
+        try {
+          const cats = JSON.parse(row.categoriesJson || "[]");
+          if (Array.isArray(cats) && cats.length) setSelectedCategories(cats.map(String));
+        } catch {}
+        setBudget(row.budget ?? "");
+        setPrepTime(row.prepTime ?? "");
+        setCookTime(row.cookTime ?? "");
+        try {
+          const ings = JSON.parse(row.ingredientsJson || "[]");
+          if (Array.isArray(ings) && ings.length) {
+            setIngredients(
+              ings.map((i: any) => ({
+                id: makeId(),
+                portion: String(i?.portion ?? ""),
+                name: String(i?.name ?? ""),
+              })),
+            );
+          }
+        } catch {}
+        try {
+          const st = JSON.parse(row.stepsJson || "[]");
+          if (Array.isArray(st) && st.length) {
+            setSteps(st.map((s: any) => ({ id: makeId(), description: String(s ?? "") })));
+          }
+        } catch {}
+        // Clear param so normal Create tab use doesn't stay in edit mode.
+        router.setParams({ editDishId: undefined } as any);
+      } catch (e) {
+        console.warn("Failed to load dish for editing", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editDishId]);
 
   const handleSaveUlam = async () => {
     const name = dishName.trim();
     if (!name) {
-      Alert.alert("Missing dish name", "Please enter a dish name before saving.");
+      toast.error("Please enter a dish name before saving");
       return;
     }
     setSaving(true);
     try {
       const now = new Date();
-      await db.insert(dishes).values({
-        id: makeId(),
+      const payload = {
         name,
         coverUri: coverImageUri,
         categoriesJson: JSON.stringify(selectedCategories),
@@ -448,21 +496,33 @@ export default function CreateScreen() {
         stepsJson: JSON.stringify(
           steps.map((s) => s.description.trim()).filter(Boolean),
         ),
-        createdAt: now,
         updatedAt: now,
-      });
+      };
 
-      setDishName("");
-      setCoverImageUri("");
-      setSelectedCategories(["Ulam"]);
-      setBudget("");
-      setPrepTime("");
-      setCookTime("");
-      setIngredients([{ id: makeId(), portion: "", name: "" }]);
-      setSteps([{ id: makeId(), description: "" }]);
-      Alert.alert("Saved", "Your ulam was saved locally.");
+      if (editingDishId) {
+        await updateDish(editingDishId, payload);
+        setEditingDishId(null);
+        toast.success("Dish updated");
+        router.back();
+      } else {
+        await db.insert(dishes).values({
+          id: makeId(),
+          ...payload,
+          createdAt: now,
+        });
+
+        setDishName("");
+        setCoverImageUri("");
+        setSelectedCategories(["Ulam"]);
+        setBudget("");
+        setPrepTime("");
+        setCookTime("");
+        setIngredients([{ id: makeId(), portion: "", name: "" }]);
+        setSteps([{ id: makeId(), description: "" }]);
+        toast.success("Dish saved locally");
+      }
     } catch (e) {
-      Alert.alert("Save failed", "Could not save this ulam locally.");
+      toast.error("Could not save dish");
       console.error("Save ulam failed", e);
     } finally {
       setSaving(false);
@@ -930,7 +990,7 @@ export default function CreateScreen() {
 
         <Pressable accessibilityRole="button" style={[styles.saveButton, saving && { opacity: 0.7 }]} onPress={handleSaveUlam} disabled={saving}>
           <UtensilsCrossed color={colors.white} size={18} />
-          <Text style={styles.saveButtonText}>{saving ? "Saving..." : "Save Ulam"}</Text>
+          <Text style={styles.saveButtonText}>{saving ? "Saving..." : editingDishId ? "Update Ulam" : "Save Ulam"}</Text>
         </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
