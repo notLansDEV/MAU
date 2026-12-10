@@ -24,12 +24,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
+import { entriesStore } from "@/features/budget/entriesStore";
+import { router } from "expo-router";
 
 import { Colors } from "@/constants/colors";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
 import { listDishes, listPlannedMeals, upsertPlannedMeal } from "@/db/repo";
 import { mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 
 type MealType = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
@@ -189,6 +192,8 @@ export default function PlanScreen() {
   const [swapSearch, setSwapSearch] = useState("");
   const [swapCategory, setSwapCategory] = useState<Category>("All Ulam");
   const [selectedSwapDishId, setSelectedSwapDishId] = useState<string | null>(null);
+  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
+  const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const swapAnim = useMemo(() => new Animated.Value(0), []);
   const dragY = useMemo(() => new Animated.Value(0), []);
   const swapTranslate = useMemo(
@@ -264,6 +269,16 @@ export default function PlanScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { loadPlanData(); }, [loadPlanData]));
+
+  useEffect(() => {
+    const loadSettings = async () => {
+      const weeklyBudget = await getSetting("weeklyBudget");
+      if (weeklyBudget) {
+        setWeeklyBudget(Number(weeklyBudget));
+      }
+    };
+    loadSettings();
+  }, []);
 
   const applySwap = async () => {
     if (!swapMeal) { closeSwapModal(); return; }
@@ -385,14 +400,15 @@ export default function PlanScreen() {
 
           <View style={styles.topBarRight}>
             <View style={styles.budgetPill}>
-              <Text style={styles.budgetLabel}>Budget for today</Text>
-              <Text style={styles.budgetValue}>P 10,000</Text>
+              <Text style={styles.budgetLabel}>Weekly Budget</Text>
+              <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open settings"
               style={styles.menuButton}
               hitSlop={8}
+              onPress={() => router.push("/settings")}
             >
               <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>

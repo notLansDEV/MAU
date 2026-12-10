@@ -1,5 +1,7 @@
 import { getSetting, setSetting } from "@/db/repo";
 
+export { getSetting, setSetting };
+
 export type ThemeMode = "system" | "light" | "dark";
 
 export type AppSettings = {
@@ -13,12 +15,18 @@ export type AppSettings = {
   pantryFirst: boolean;
   strictAllergens: boolean;
   allergies: string[];
+  customAllergies: string[];
+  lowSodium: boolean;
+  lowSugar: boolean;
+  lowPurine: boolean;
+  lowCholesterol: boolean;
   autoDeductPantry: boolean;
   expiryAlerts: boolean;
   autoSyncPalengke: boolean;
   includeCoverPhotos: boolean;
   lastBackupAt: string | null;
   backupSizeMb: number;
+  showIngredientWarnings: boolean;
 };
 
 export const ALLERGY_OPTIONS = [
@@ -49,12 +57,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pantryFirst: true,
   strictAllergens: false,
   allergies: [],
+  customAllergies: [],
+  lowSodium: false,
+  lowSugar: false,
+  lowPurine: false,
+  lowCholesterol: false,
   autoDeductPantry: true,
   expiryAlerts: true,
   autoSyncPalengke: true,
   includeCoverPhotos: true,
   lastBackupAt: "2026-12-01T08:00:00.000Z",
   backupSizeMb: 18.5,
+  showIngredientWarnings: false,
 };
 
 const SETTINGS_KEY = "app.settings";

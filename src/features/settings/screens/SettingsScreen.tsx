@@ -23,6 +23,7 @@ import {
   Upload,
   X,
 } from "lucide-react-native";
+import { toast } from "sonner";
 import {
   useCallback,
   useEffect,
@@ -48,9 +49,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
-import { replacePalengkeItems, replacePlannedMeals } from "@/db/repo";
+import { replacePalengkeItems, replacePlannedMeals, replaceStockItems } from "@/db/repo";
 import {
-  ALLERGY_OPTIONS,
   DEFAULT_SETTINGS,
   loadSettings,
   saveSettings,
@@ -319,7 +319,6 @@ export default function SettingsScreen() {
   const [renameVisible, setRenameVisible] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
 
-  const [allergyVisible, setAllergyVisible] = useState(false);
   const [changelogVisible, setChangelogVisible] = useState(false);
   const [releases, setReleases] = useState<GithubRelease[]>(FALLBACK_RELEASES);
   const [releasesLoading, setReleasesLoading] = useState(false);
@@ -537,6 +536,28 @@ export default function SettingsScreen() {
     );
   };
 
+  const clearPantry = () => {
+    Alert.alert(
+      "Clear Pantry List",
+      "Remove all pantry items?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await replaceStockItems([]);
+              Alert.alert("Pantry list cleared");
+            } catch {
+              Alert.alert("Could not clear the pantry list");
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const showWalkthrough = () => {
     Alert.alert(
       "Walkthrough",
@@ -713,7 +734,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <Pressable
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-            onPress={() => setAllergyVisible(true)}
+            onPress={() => router.push("/health-allergies")}
           >
             <View style={[styles.rowIcon, styles.rowIconWarm]}>
               <HeartPulse color={Colors.tertiary} size={18} />
@@ -868,6 +889,23 @@ export default function SettingsScreen() {
               accessibilityRole="button"
               style={styles.dangerButton}
               onPress={clearPalengke}
+            >
+              <Trash2 color="#DC4A4A" size={14} />
+              <Text style={styles.dangerButtonText}>Clear</Text>
+            </Pressable>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Clear Pantry List</Text>
+              <Text style={styles.rowDescription}>
+                Remove all pantry items
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.dangerButton}
+              onPress={clearPantry}
             >
               <Trash2 color="#DC4A4A" size={14} />
               <Text style={styles.dangerButtonText}>Clear</Text>
@@ -1041,74 +1079,7 @@ export default function SettingsScreen() {
         </View>
       </BottomSheet>
 
-      <Modal
-        visible={allergyVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAllergyVisible(false)}
-      >
-        <View style={styles.centerOverlay}>
-          <Pressable
-            style={styles.backdrop}
-            onPress={() => setAllergyVisible(false)}
-          />
-          <View
-            style={[
-              styles.centerCard,
-              { marginBottom: Math.max(insets.bottom, 16) },
-            ]}
-          >
-            <View style={styles.centerHeader}>
-              <View style={styles.centerTitleRow}>
-                <HeartPulse color={Colors.tertiary} size={20} />
-                <Text style={styles.centerTitle}>Allergies &amp; Health</Text>
-              </View>
-              <Pressable
-                style={styles.closeButton}
-                onPress={() => setAllergyVisible(false)}
-              >
-                <X color={Colors.text} size={20} />
-              </Pressable>
-            </View>
-            <Text style={styles.centerSubtitle}>
-              Pick everything that applies. MAU can hide or warn about matching
-              dishes.
-            </Text>
-            <ScrollView
-              style={styles.allergyScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.chipWrap}>
-                {ALLERGY_OPTIONS.map((option) => {
-                  const active = settings.allergies.includes(option);
-                  return (
-                    <Pressable
-                      key={option}
-                      style={[styles.chip, active && styles.chipActive]}
-                      onPress={() => toggleAllergy(option)}
-                    >
-                      {active ? (
-                        <Check color={Colors.white} size={12} strokeWidth={3} />
-                      ) : null}
-                      <Text
-                        style={[styles.chipText, active && styles.chipTextActive]}
-                      >
-                        {option}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-            <Pressable
-              style={styles.centerDoneButton}
-              onPress={() => setAllergyVisible(false)}
-            >
-              <Text style={styles.centerDoneText}>Done</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+
 
       <Modal
         visible={changelogVisible}

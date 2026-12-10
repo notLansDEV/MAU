@@ -1,6 +1,8 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
+import { getSetting } from "@/db/repo";
+import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 import { Clock, Dices, Settings, Package, Search, Users, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -17,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
+import { entriesStore } from "@/features/budget/entriesStore";
 import { listDishes } from "@/db/repo";
 import { mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
@@ -46,8 +49,19 @@ export default function DiscoverScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { loadDishes(); }, [loadDishes]));
+  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
+  const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const [isSpinning, setIsSpinning] = useState(false);
+  useFocusEffect(useCallback(() => { loadDishes(); }, [loadDishes]));
+  useEffect(() => {
+    const loadSettings = async () => {
+      const weeklyBudget = await getSetting("weeklyBudget");
+      if (weeklyBudget) {
+        setWeeklyBudget(Number(weeklyBudget));
+      }
+    };
+    loadSettings();
+  }, []);
   const spinValue = useMemo(() => new Animated.Value(0), []);
   const spinRotate = useMemo(
     () =>
@@ -129,14 +143,15 @@ export default function DiscoverScreen() {
 
           <View style={styles.topBarRight}>
             <View style={styles.budgetPill}>
-              <Text style={styles.budgetLabel}>Budget for today</Text>
-              <Text style={styles.budgetValue}>P 10,000</Text>
+              <Text style={styles.budgetLabel}>Weekly Budget</Text>
+              <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open settings"
               style={styles.menuButton}
               hitSlop={8}
+              onPress={() => router.push("/settings")}
             >
               <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>

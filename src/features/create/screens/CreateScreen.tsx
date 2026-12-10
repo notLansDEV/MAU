@@ -23,6 +23,8 @@ import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
 import { persistImage } from "@/services/fileStorage";
 import { getSetting, setSetting } from "@/db/repo";
+import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { entriesStore } from "@/features/budget/entriesStore";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 
 type CreateTab = "Ingredients" | "Cooking Steps";
@@ -300,6 +302,8 @@ export default function CreateScreen() {
   const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
   const wiggleAnim = useMemo(() => new Animated.Value(0), []);
   const [budget, setBudget] = useState("");
+  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
+  const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const [prepTime, setPrepTime] = useState("");
   const [cookTime, setCookTime] = useState("");
   const [activeTab, setActiveTab] = useState<CreateTab>("Ingredients");
@@ -672,14 +676,15 @@ export default function CreateScreen() {
 
           <View style={styles.topBarRight}>
             <View style={styles.budgetPill}>
-              <Text style={styles.budgetLabel}>Budget for today</Text>
-              <Text style={styles.budgetValue}>P 10,000</Text>
+              <Text style={styles.budgetLabel}>Weekly Budget</Text>
+              <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open settings"
               style={styles.menuButton}
               hitSlop={8}
+              onPress={() => router.push("/settings")}
             >
               <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>

@@ -31,9 +31,12 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 
 import { Colors } from "@/constants/colors";
+import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { entriesStore } from "@/features/budget/entriesStore";
 
 import { SwipeToDelete } from "@/components/SwipeToDelete";
 import {
@@ -50,7 +53,6 @@ import {
 import type { PalengkeItem, StockCategory, StockItem, StockStatus, StorageLocation } from "@/features/pantry/types";
 import { getAmountStep, getPremadeAmountOptions, makeId, mapStorageToCategory, statusStyle } from "@/features/pantry/utils";
 import { listPalengkeItems, listStockItems, replacePalengkeItems, replaceStockItems } from "@/db/repo";
-import { entriesStore } from "@/features/budget/entriesStore";
 import { INGREDIENT_PLACEHOLDER } from "@/constants/placeholders";
 
 export default function PantryScreen() {
@@ -105,7 +107,9 @@ export default function PantryScreen() {
   useEffect(() => {
     if (!hydratedRef.current) return;
     if (skipNextStockPersist.current) { skipNextStockPersist.current = false; return; }
-    const now = new Date();
+    const now = new Date;
+    if (!hydratedRef.current) return;
+    if (skipNextStockPersist.current) { skipNextStockPersist.current = false; return; }
     replaceStockItems(stockItems.map((s) => ({
       id: s.id, name: s.name, status: s.status, count: s.count, unit: s.unit, category: s.category,
       location: s.location, expiry: s.expiry, imageUri: s.image, amount: s.amount, amountUnit: s.amountUnit,
@@ -149,6 +153,8 @@ export default function PantryScreen() {
   const [nameDraft, setNameDraft] = useState("");
   const [dishModalVisible, setDishModalVisible] = useState(false);
   const [dishDraft, setDishDraft] = useState("");
+  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
+  const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const [expiryModalVisible, setExpiryModalVisible] = useState(false);
   const [expiryMonth, setExpiryMonth] = useState(12);
   const [expiryDay, setExpiryDay] = useState(8);
@@ -829,13 +835,14 @@ export default function PantryScreen() {
           </View>
           <View style={styles.topBarRight}>
             <View style={styles.budgetPill}>
-              <Text style={styles.budgetLabel}>Budget for today</Text>
-              <Text style={styles.budgetValue}>₱10,000</Text>
+              <Text style={styles.budgetLabel}>Weekly Budget</Text>
+              <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open settings"
               style={styles.menuButton}
+              onPress={() => router.push("/settings")}
             >
               <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>

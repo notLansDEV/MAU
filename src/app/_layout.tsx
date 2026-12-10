@@ -34,6 +34,7 @@ export default function RootLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="dish/[id]" />
       <Stack.Screen name="budget-history" />
+      <Stack.Screen name="health-allergies" />
     </Stack>
   );
 }

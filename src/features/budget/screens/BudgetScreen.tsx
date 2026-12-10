@@ -37,10 +37,12 @@ import {
   WEEK_DISHES,
   WEEKLY_BUDGET,
 } from "@/features/budget/constants";
+import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 
 export default function BudgetScreen() {
   const insets = useSafeAreaInsets();
   const [budget, setBudget] = useState(WEEKLY_BUDGET);
+  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
   const [entries, setEntriesLocal] = useState<Entry[]>(entriesStore.get());
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setEntriesLocal(entriesStore.get()); }); return () => { unsub(); }; }, []);
   useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
@@ -509,8 +511,8 @@ export default function BudgetScreen() {
           </View>
           <View style={styles.topBarRight}>
             <View style={styles.budgetPill}>
-              <Text style={styles.budgetLabel}>Budget for today</Text>
-              <Text style={styles.budgetValue}>P 10,000</Text>
+              <Text style={styles.budgetLabel}>Weekly Budget</Text>
+              <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Open settings" style={styles.menuButton} onPress={() => router.push("/settings")}>
               <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
