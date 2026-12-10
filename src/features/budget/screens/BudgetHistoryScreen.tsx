@@ -32,7 +32,8 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { SECTION_META } from "@/features/budget/constants";
 import type { Entry } from "@/features/budget/types";
@@ -58,13 +59,15 @@ const MONTH_OPTIONS = ["January","February","March","April","May","June","July",
 const YEARS = [2023,2024,2025,2026,2027,2028,2029,2030,2031,2032,2033,2034];
 
 export default function BudgetHistoryScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [storeEntries, setStoreEntries] = useState<Entry[]>(entriesStore.get());
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setStoreEntries(entriesStore.get()); }); return () => { unsub(); }; }, []);
   useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
   const items: HistoryItem[] = storeEntries.map((e) => {
     const meta = e.kind === "expense" ? SECTION_META[e.section as keyof typeof SECTION_META] : null;
-    const color = e.kind === "add" ? (e.section === "Income" ? "#2E7D6B" : e.section === "Gift" ? "#E07A2F" : "#3B82C4") : (meta?.color ?? Colors.textMuted);
+    const color = e.kind === "add" ? (e.section === "Income" ? "#2E7D6B" : e.section === "Gift" ? "#E07A2F" : "#3B82C4") : (meta?.color ?? colors.textMuted);
     const icon = e.kind === "add" ? (e.section === "Gift" ? Gift : e.section === "Other" ? Banknote : Wallet) : (meta?.icon ?? Leaf);
     return {
       id: e.id,
@@ -154,15 +157,15 @@ export default function BudgetHistoryScreen() {
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.header}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft color={Colors.text} size={22} />
+          <ArrowLeft color={colors.text} size={22} />
         </Pressable>
         <Text style={styles.title}>Full History</Text>
         <View style={styles.headerActions}>
           <Pressable style={styles.iconBtn} onPress={() => setSearchOpen((v) => !v)}>
-            {searchOpen ? <X color={Colors.text} size={18} /> : <Search color={Colors.text} size={18} />}
+            {searchOpen ? <X color={colors.text} size={18} /> : <Search color={colors.text} size={18} />}
           </Pressable>
           <Pressable style={[styles.iconBtn, editMode && styles.iconBtnActive]} onPress={() => { setEditMode((v) => !v); setSelectedIds([]); }}>
-            <Pencil color={editMode ? Colors.primary : Colors.text} size={18} />
+            <Pencil color={editMode ? colors.primary : colors.text} size={18} />
           </Pressable>
         </View>
       </View>
@@ -170,12 +173,12 @@ export default function BudgetHistoryScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {searchOpen ? (
           <View style={styles.searchBar}>
-            <Search color={Colors.textMuted} size={16} />
+            <Search color={colors.textMuted} size={16} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder="Search category or amount"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.searchInput}
             />
           </View>
@@ -184,10 +187,10 @@ export default function BudgetHistoryScreen() {
         <View style={styles.filtersRow}>
           <Pressable style={styles.filterBtn} onPress={openFilter}>
             <Text style={styles.filterBtnText}>Filter: {filter}</Text>
-            <ChevronDown color={Colors.text} size={14} />
+            <ChevronDown color={colors.text} size={14} />
           </Pressable>
           <Pressable style={styles.filterBtn} onPress={() => setMonthOpen(true)}>
-            <Calendar color={Colors.text} size={14} />
+            <Calendar color={colors.text} size={14} />
             <Text style={styles.filterBtnText}>Date</Text>
           </Pressable>
         </View>
@@ -207,7 +210,7 @@ export default function BudgetHistoryScreen() {
               <Text style={styles.bulkBtnText}>{allSelected ? "Unselect all" : "Select all"}</Text>
             </Pressable>
             <Pressable style={styles.bulkBtn} onPress={archiveSelected}>
-              <Archive color={Colors.text} size={14} />
+              <Archive color={colors.text} size={14} />
               <Text style={styles.bulkBtnText}>Archive</Text>
             </Pressable>
             <Pressable style={[styles.bulkBtn, styles.bulkBtnDanger]} onPress={deleteSelected}>
@@ -245,11 +248,11 @@ export default function BudgetHistoryScreen() {
                   >
                     {editMode ? (
                       <Pressable style={[styles.radio, selected && styles.radioSelected]} onPress={() => toggleSelect(item.id)}>
-                        {selected ? <Check color={Colors.white} size={12} /> : null}
+                        {selected ? <Check color={colors.white} size={12} /> : null}
                       </Pressable>
                     ) : null}
                     <View style={[styles.catIcon, { backgroundColor: item.color }]}>
-                      <Icon color={Colors.white} size={18} />
+                      <Icon color={colors.white} size={18} />
                     </View>
                     <Text style={styles.catName}>{item.category}</Text>
                     <Text style={[styles.amount, item.kind === "add" ? styles.amountAdd : styles.amountMinus]}>
@@ -277,7 +280,7 @@ export default function BudgetHistoryScreen() {
                       )}
                       <View style={styles.detailActions}>
                         <Pressable style={styles.entryActionBtn}>
-                          <Pencil color={Colors.primary} size={14} />
+                          <Pencil color={colors.primary} size={14} />
                           <Text style={styles.entryActionText}>Edit</Text>
                         </Pressable>
                         <Pressable style={[styles.entryActionBtn, styles.entryActionBtnDanger]} onPress={() => setItems((prev) => prev.filter((x) => x.id !== item.id))}>
@@ -430,86 +433,87 @@ export default function BudgetHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.surface },
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.surface },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10 },
-  backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, fontSize: 24, fontWeight: "800", color: Colors.text },
+  backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  title: { flex: 1, fontSize: 24, fontWeight: "800", color: colors.text },
   headerActions: { flexDirection: "row", gap: 8 },
-  iconBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
-  iconBtnActive: { backgroundColor: "#E6F2F2", borderColor: Colors.primary },
+  iconBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  iconBtnActive: { backgroundColor: colors.surface, borderColor: colors.primary },
   content: { paddingHorizontal: 20, paddingBottom: 28 },
   monthSummaryRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10, marginTop: 2 },
-  monthSummaryLabel: { fontSize: 15, fontWeight: "800", color: Colors.text },
+  monthSummaryLabel: { fontSize: 15, fontWeight: "800", color: colors.text },
   monthSummaryTotals: { alignItems: "flex-end" },
   totalAdd: { fontSize: 16, fontWeight: "800", color: "#22A06A" },
   totalMinus: { fontSize: 15, fontWeight: "800", color: "#DC4A4A", marginTop: 2 },
-  monthSeparator: { height: 1, backgroundColor: Colors.border, marginBottom: 12 },
-  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 12 },
-  searchInput: { flex: 1, fontSize: 14, color: Colors.text },
+  monthSeparator: { height: 1, backgroundColor: colors.border, marginBottom: 12 },
+  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 12 },
+  searchInput: { flex: 1, fontSize: 14, color: colors.text },
   filtersRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
-  filterBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
-  filterBtnText: { fontSize: 13, fontWeight: "600", color: Colors.text },
+  filterBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
+  filterBtnText: { fontSize: 13, fontWeight: "600", color: colors.text },
   bulkRow: { flexDirection: "row", gap: 8, marginBottom: 12, flexWrap: "wrap" },
-  bulkBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
+  bulkBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
   bulkBtnDanger: { backgroundColor: "#FDECEC", borderColor: "#F3CACA" },
-  bulkBtnText: { fontSize: 12, fontWeight: "700", color: Colors.text },
+  bulkBtnText: { fontSize: 12, fontWeight: "700", color: colors.text },
   bulkBtnTextDanger: { color: "#DC4A4A" },
   group: { marginBottom: 10 },
   dateRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
-  dateLabel: { fontSize: 13, fontWeight: "700", color: Colors.textMuted },
+  dateLabel: { fontSize: 13, fontWeight: "700", color: colors.textMuted },
   dayTotals: { alignItems: "flex-end" },
   dayTotalAdd: { fontSize: 13, fontWeight: "800", color: "#22A06A" },
   dayTotalMinus: { fontSize: 12, fontWeight: "800", color: "#DC4A4A", marginTop: 1 },
-  dayGroupCard: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, borderRadius: 14, overflow: "hidden" },
+  dayGroupCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 14, overflow: "hidden" },
   itemWrap: { marginBottom: 0 },
-  itemRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: Colors.white, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: "#F0F4F4" },
-  itemRowExpanded: { borderBottomColor: "#EDF2F2" },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: "#A9B7B7", alignItems: "center", justifyContent: "center", backgroundColor: Colors.white },
-  radioSelected: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  itemRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.white, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
+  itemRowExpanded: { borderBottomColor: colors.border },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
+  radioSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   catIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  catName: { flex: 1, fontSize: 15, fontWeight: "700", color: Colors.text },
+  catName: { flex: 1, fontSize: 15, fontWeight: "700", color: colors.text },
   amount: { fontSize: 15, fontWeight: "800" },
   amountAdd: { color: "#22A06A" },
   amountMinus: { color: "#DC4A4A" },
-  detailCardAttached: { backgroundColor: Colors.white, borderTopWidth: 0, borderBottomWidth: 1, borderColor: "#EDF2F2", padding: 10 },
+  detailCardAttached: { backgroundColor: colors.white, borderTopWidth: 0, borderBottomWidth: 1, borderColor: colors.border, padding: 10 },
   changeRowWrap: { flexDirection: "row", gap: 10 },
-  changeCard: { flex: 1, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, padding: 10 },
-  changeLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: "600", marginBottom: 2 },
-  wasText: { fontSize: 15, fontWeight: "700", color: Colors.textMuted },
-  nowText: { fontSize: 15, fontWeight: "800", color: Colors.text },
-  leftCard: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, padding: 10 },
+  changeCard: { flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10 },
+  changeLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "600", marginBottom: 2 },
+  wasText: { fontSize: 15, fontWeight: "700", color: colors.textMuted },
+  nowText: { fontSize: 15, fontWeight: "800", color: colors.text },
+  leftCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10 },
   detailActions: { flexDirection: "row", justifyContent: "space-between", gap: 10, marginTop: 10 },
-  entryActionBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: "#E6F2F2" },
+  entryActionBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   entryActionBtnDanger: { backgroundColor: "#FDECEC" },
-  entryActionText: { fontSize: 13, fontWeight: "700", color: Colors.primary },
+  entryActionText: { fontSize: 13, fontWeight: "700", color: colors.primary },
   entryActionTextDanger: { color: "#DC4A4A" },
   modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" },
   centerModalOverlay: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.35)", padding: 20 },
   backdrop: { ...StyleSheet.absoluteFill },
-  sheet: { backgroundColor: Colors.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16 },
-  centerSheet: { width: "100%", maxWidth: 420, backgroundColor: Colors.white, borderRadius: 20, padding: 16 },
+  sheet: { backgroundColor: colors.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16 },
+  centerSheet: { width: "100%", maxWidth: 420, backgroundColor: colors.white, borderRadius: 20, padding: 16 },
   dragHandleArea: { alignItems: "center", paddingVertical: 8 },
   dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: "#D7DFDF" },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: Colors.text, marginBottom: 10 },
+  sheetTitle: { fontSize: 18, fontWeight: "800", color: colors.text, marginBottom: 10 },
   sheetRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#EDF2F2" },
-  sheetRowText: { fontSize: 15, color: Colors.text, fontWeight: "500" },
-  sheetRowTextActive: { color: Colors.primary, fontWeight: "800" },
+  sheetRowText: { fontSize: 15, color: colors.text, fontWeight: "500" },
+  sheetRowTextActive: { color: colors.primary, fontWeight: "800" },
   pickerTabs: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginBottom: 18 },
   pickerTabWrap: { flexDirection: "row", alignItems: "center" },
   pickerTab: { paddingHorizontal: 14, paddingVertical: 8, alignItems: "center" },
-  pickerTabDivider: { width: 1, height: 18, backgroundColor: Colors.border },
-  pickerTabText: { fontSize: 14, fontWeight: "700", color: Colors.textMuted },
-  pickerTabTextActive: { color: Colors.primary },
+  pickerTabDivider: { width: 1, height: 18, backgroundColor: colors.border },
+  pickerTabText: { fontSize: 14, fontWeight: "700", color: colors.textMuted },
+  pickerTabTextActive: { color: colors.primary },
   pickerTabLine: { marginTop: 6, height: 2, width: "100%", backgroundColor: "transparent" },
-  pickerTabLineActive: { backgroundColor: Colors.primary },
+  pickerTabLineActive: { backgroundColor: colors.primary },
   dayGrid: { flexDirection: "row", flexWrap: "wrap", gap: 4, justifyContent: "center" },
   dayCell: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  dayCellText: { fontSize: 14, fontWeight: "600", color: Colors.text },
-  dayCellTextActive: { color: Colors.primary, fontWeight: "800" },
+  dayCellText: { fontSize: 14, fontWeight: "600", color: colors.text },
+  dayCellTextActive: { color: colors.primary, fontWeight: "800" },
   selectionLine: { position: "absolute", bottom: 6, width: 16, height: 2, backgroundColor: "transparent", borderRadius: 1 },
-  selectionLineActive: { backgroundColor: Colors.primary },
-  rangeHint: { fontSize: 13, fontWeight: "700", color: Colors.text, marginBottom: 10, textAlign: "center" },
+  selectionLineActive: { backgroundColor: colors.primary },
+  rangeHint: { fontSize: 13, fontWeight: "700", color: colors.text, marginBottom: 10, textAlign: "center" },
   rangeBg: { position: "absolute", left: 0, right: 0, top: 4, bottom: 4, backgroundColor: "transparent" },
   rangeBgActive: { backgroundColor: "rgba(46,125,107,0.12)" },
   rangeBgStart: { borderTopLeftRadius: 20, borderBottomLeftRadius: 20, backgroundColor: "rgba(46,125,107,0.18)" },
@@ -517,18 +521,19 @@ const styles = StyleSheet.create({
   rangeBgSingle: { borderRadius: 20 },
   yearHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   yearNav: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
-  yearNavText: { fontSize: 20, color: Colors.text, fontWeight: "700" },
-  yearTitle: { fontSize: 18, fontWeight: "800", color: Colors.text },
+  yearNavText: { fontSize: 20, color: colors.text, fontWeight: "700" },
+  yearTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
   monthGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: 8 },
   monthCell: { width: "33.33%", paddingVertical: 12, alignItems: "center" },
-  monthCellText: { fontSize: 15, fontWeight: "600", color: Colors.text },
-  monthCellTextActive: { color: Colors.primary, fontWeight: "800" },
+  monthCellText: { fontSize: 15, fontWeight: "600", color: colors.text },
+  monthCellTextActive: { color: colors.primary, fontWeight: "800" },
   yearGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: 8 },
   yearCell: { width: "25%", paddingVertical: 12, alignItems: "center" },
-  yearCellText: { fontSize: 15, fontWeight: "600", color: Colors.text },
-  yearCellTextActive: { color: Colors.primary, fontWeight: "800" },
+  yearCellText: { fontSize: 15, fontWeight: "600", color: colors.text },
+  yearCellTextActive: { color: colors.primary, fontWeight: "800" },
   pickerActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 18 },
   textActionBtn: { paddingVertical: 8, paddingHorizontal: 4 },
-  todayBtnText: { fontSize: 14, fontWeight: "700", color: Colors.primary },
-  cancelBtnText: { fontSize: 14, fontWeight: "700", color: Colors.textMuted },
+  todayBtnText: { fontSize: 14, fontWeight: "700", color: colors.primary },
+  cancelBtnText: { fontSize: 14, fontWeight: "700", color: colors.textMuted },
 });
+}

@@ -2,25 +2,26 @@ import { Tabs } from "expo-router";
 import { Compass, CalendarDays, PlusCircle, Package, Wallet } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const bottomInset = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textMuted,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           height: 56 + bottomInset,
           paddingBottom: bottomInset,
           paddingTop: 8,
           borderTopWidth: 1,
-          borderTopColor: Colors.border,
-          backgroundColor: Colors.white,
+          borderTopColor: colors.border,
+          backgroundColor: colors.white,
         },
         tabBarLabelStyle: {
           fontSize: 12,

@@ -48,7 +48,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
 import { replacePalengkeItems, replacePlannedMeals, replaceStockItems } from "@/db/repo";
 import {
   DEFAULT_SETTINGS,
@@ -57,6 +57,7 @@ import {
   type AppSettings,
   type ThemeMode,
 } from "@/features/settings/settingsStore";
+import { useTheme } from "@/theme/ThemeProvider";
 
 const GITHUB_REPO = "https://github.com/notLansDEV/MAU";
 const GITHUB_RELEASES = `${GITHUB_REPO}/releases`;
@@ -114,6 +115,8 @@ function formatShortDate(iso: string | null) {
 }
 
 function Radio({ checked }: { checked: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.radio, checked && styles.radioActive]}>
       {checked ? <View style={styles.radioDot} /> : null}
@@ -122,6 +125,8 @@ function Radio({ checked }: { checked: boolean }) {
 }
 
 function SectionTitle({ children, danger }: { children: ReactNode; danger?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <Text style={[styles.sectionTitle, danger && styles.sectionTitleDanger]}>
       {children}
@@ -140,6 +145,8 @@ function RadioRow({
   checked: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -173,6 +180,8 @@ function Counter({
   decreaseDisabled?: boolean;
   increaseDisabled?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.counter}>
       <Pressable
@@ -183,7 +192,7 @@ function Counter({
         onPress={onDecrease}
         hitSlop={6}
       >
-        <Minus color={Colors.primary} size={16} />
+        <Minus color={colors.primary} size={16} />
       </Pressable>
       <Text style={styles.counterValue}>
         {prefix}
@@ -198,7 +207,7 @@ function Counter({
         onPress={onIncrease}
         hitSlop={6}
       >
-        <Plus color={Colors.primary} size={16} />
+        <Plus color={colors.primary} size={16} />
       </Pressable>
     </View>
   );
@@ -215,6 +224,8 @@ function BottomSheet({
   children: ReactNode;
   bottomInset: number;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const anim = useRef(new Animated.Value(0)).current;
   const dragY = useRef(new Animated.Value(0)).current;
   const animTranslate = useMemo(
@@ -307,6 +318,8 @@ function BottomSheet({
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const { colors, themeMode, setThemeMode, autoRotate, setAutoRotate } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const hydrated = useRef(false);
 
@@ -471,7 +484,10 @@ export default function SettingsScreen() {
       const raw = await FileSystem.readAsStringAsync(path);
       const parsed = JSON.parse(raw) as { settings?: Partial<AppSettings> };
       if (!parsed.settings) throw new Error("Invalid bundle");
-      setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+      const restored = { ...DEFAULT_SETTINGS, ...parsed.settings };
+      setSettings(restored);
+      setThemeMode(restored.themeMode);
+      setAutoRotate(restored.autoRotate);
       Alert.alert(
         "Restore complete",
         "Your kusina settings were restored from the local bundle.",
@@ -578,7 +594,7 @@ export default function SettingsScreen() {
           onPress={() => router.back()}
           hitSlop={8}
         >
-          <ChevronLeft color={Colors.text} size={24} />
+          <ChevronLeft color={colors.text} size={24} />
         </Pressable>
         <View style={styles.navTitleWrap}>
           <Text style={styles.navTitle}>Settings</Text>
@@ -593,7 +609,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.kusinaCard}>
           <View style={styles.kusinaIcon}>
-            <ChefHat color={Colors.white} size={26} />
+            <ChefHat color={colors.white} size={26} />
           </View>
           <View style={styles.kusinaBody}>
             <Text style={styles.kusinaName} numberOfLines={1}>
@@ -611,7 +627,7 @@ export default function SettingsScreen() {
             style={styles.editButton}
             onPress={openRename}
           >
-            <Pencil color={Colors.primary} size={18} />
+            <Pencil color={colors.primary} size={18} />
           </Pressable>
         </View>
 
@@ -622,17 +638,20 @@ export default function SettingsScreen() {
             <View style={styles.segments}>
               {THEME_OPTIONS.map((option) => {
                 const Icon = option.icon;
-                const active = settings.themeMode === option.id;
+                const active = themeMode === option.id;
                 return (
                   <Pressable
                     key={option.id}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     style={[styles.segment, active && styles.segmentActive]}
-                    onPress={() => update("themeMode", option.id)}
+                    onPress={() => {
+                      setThemeMode(option.id);
+                      update("themeMode", option.id);
+                    }}
                   >
                     <Icon
-                      color={active ? Colors.white : Colors.textMuted}
+                      color={active ? colors.white : colors.textMuted}
                       size={14}
                     />
                     <Text
@@ -647,10 +666,14 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.divider} />
           <RadioRow
-            title="Auto-rotate Layout"
-            description="Enable landscape & tablet split view"
-            checked={settings.autoRotate}
-            onPress={() => update("autoRotate", !settings.autoRotate)}
+            title="Auto Rotate"
+            description="Allow landscape when you rotate your device"
+            checked={autoRotate}
+            onPress={() => {
+              const next = !autoRotate;
+              setAutoRotate(next);
+              update("autoRotate", next);
+            }}
           />
         </View>
 
@@ -668,7 +691,7 @@ export default function SettingsScreen() {
               <Text style={styles.rowValueText}>
                 P{formatAmount(settings.weeklyBudget)}
               </Text>
-              <ChevronRight color={Colors.textMuted} size={18} />
+              <ChevronRight color={colors.textMuted} size={18} />
             </View>
           </Pressable>
           <View style={styles.divider} />
@@ -737,7 +760,7 @@ export default function SettingsScreen() {
             onPress={() => router.push("/health-allergies")}
           >
             <View style={[styles.rowIcon, styles.rowIconWarm]}>
-              <HeartPulse color={Colors.tertiary} size={18} />
+              <HeartPulse color={colors.tertiary} size={18} />
             </View>
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>Allergies &amp; Health Conditions</Text>
@@ -790,7 +813,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={[styles.rowIcon, styles.rowIconCool]}>
-              <Database color={Colors.primary} size={18} />
+              <Database color={colors.primary} size={18} />
             </View>
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>Local Kusina Bundle</Text>
@@ -820,7 +843,7 @@ export default function SettingsScreen() {
               onPress={handleBackup}
               disabled={backupBusy}
             >
-              <Download color={Colors.white} size={17} />
+              <Download color={colors.white} size={17} />
               <Text style={styles.primaryButtonText}>
                 {backupBusy ? "Backing up..." : "Backup"}
               </Text>
@@ -830,7 +853,7 @@ export default function SettingsScreen() {
               style={styles.secondaryButton}
               onPress={handleRestore}
             >
-              <Upload color={Colors.primary} size={17} />
+              <Upload color={colors.primary} size={17} />
               <Text style={styles.secondaryButtonText}>Restore</Text>
             </Pressable>
           </View>
@@ -840,7 +863,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={[styles.rowIcon, styles.rowIconWarm]}>
-              <PlayCircle color={Colors.tertiary} size={18} />
+              <PlayCircle color={colors.tertiary} size={18} />
             </View>
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>Show Walkthrough Again</Text>
@@ -853,7 +876,7 @@ export default function SettingsScreen() {
               style={styles.replayButton}
               onPress={showWalkthrough}
             >
-              <RotateCcw color={Colors.primary} size={14} />
+              <RotateCcw color={colors.primary} size={14} />
               <Text style={styles.replayButtonText}>Replay</Text>
             </Pressable>
           </View>
@@ -928,9 +951,9 @@ export default function SettingsScreen() {
             style={styles.changelogButton}
             onPress={() => setChangelogVisible(true)}
           >
-            <GitBranch color={Colors.textMuted} size={14} />
+            <GitBranch color={colors.textMuted} size={14} />
             <Text style={styles.changelogButtonText}>Changelog</Text>
-            <ChevronRight color={Colors.textMuted} size={14} />
+            <ChevronRight color={colors.textMuted} size={14} />
           </Pressable>
           <Text style={styles.copyright}>© 2026 LansDEV</Text>
         </View>
@@ -952,7 +975,7 @@ export default function SettingsScreen() {
             style={styles.closeButton}
             onPress={() => setBudgetSheetVisible(false)}
           >
-            <X color={Colors.text} size={20} />
+            <X color={colors.text} size={20} />
           </Pressable>
         </View>
 
@@ -965,7 +988,7 @@ export default function SettingsScreen() {
                 setBudgetDraft(String(Math.max(0, parsedBudget - 100)))
               }
             >
-              <Minus color={Colors.primary} size={22} />
+              <Minus color={colors.primary} size={22} />
             </Pressable>
             <Pressable
               style={styles.limitValueWrap}
@@ -981,7 +1004,7 @@ export default function SettingsScreen() {
                   autoFocus
                   onBlur={() => setEditingBudget(false)}
                   style={styles.limitInput}
-                  selectionColor={Colors.primary}
+                  selectionColor={colors.primary}
                 />
               ) : (
                 <Text style={styles.limitValue}>
@@ -993,7 +1016,7 @@ export default function SettingsScreen() {
               style={[styles.limitAdjustButton, styles.limitAdjustButtonPrimary]}
               onPress={() => setBudgetDraft(String(parsedBudget + 100))}
             >
-              <Plus color={Colors.white} size={22} />
+              <Plus color={colors.white} size={22} />
             </Pressable>
           </View>
         </View>
@@ -1053,18 +1076,18 @@ export default function SettingsScreen() {
             style={styles.closeButton}
             onPress={() => setRenameVisible(false)}
           >
-            <X color={Colors.text} size={20} />
+            <X color={colors.text} size={20} />
           </Pressable>
         </View>
         <TextInput
           value={nameDraft}
           onChangeText={(value) => setNameDraft(value.slice(0, 40))}
           placeholder="e.g. Kusina ni Maria"
-          placeholderTextColor={Colors.textMuted}
+          placeholderTextColor={colors.textMuted}
           style={styles.input}
           maxLength={40}
           autoFocus
-          selectionColor={Colors.primary}
+          selectionColor={colors.primary}
         />
         <View style={styles.sheetActions}>
           <Pressable
@@ -1100,14 +1123,14 @@ export default function SettingsScreen() {
           >
             <View style={styles.centerHeader}>
               <View style={styles.centerTitleRow}>
-                <GitBranch color={Colors.text} size={20} />
+                <GitBranch color={colors.text} size={20} />
                 <Text style={styles.centerTitle}>Changelog</Text>
               </View>
               <Pressable
                 style={styles.closeButton}
                 onPress={() => setChangelogVisible(false)}
               >
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             <Text style={styles.centerSubtitle}>
@@ -1151,10 +1174,11 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   navBar: {
     flexDirection: "row",
@@ -1167,9 +1191,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1179,12 +1203,12 @@ const styles = StyleSheet.create({
   navTitle: {
     fontSize: 22,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   navSubtitle: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 1,
   },
   scroll: {
@@ -1198,10 +1222,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    backgroundColor: "#EAF3F2",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#CFE2E0",
+    borderColor: colors.border,
     padding: 16,
     marginTop: 4,
     marginBottom: 22,
@@ -1210,7 +1234,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1220,21 +1244,21 @@ const styles = StyleSheet.create({
   kusinaName: {
     fontSize: 19,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   kusinaMeta: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 4,
   },
   editButton: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1242,7 +1266,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.3,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginBottom: 8,
     marginLeft: 4,
     textTransform: "uppercase",
@@ -1251,15 +1275,15 @@ const styles = StyleSheet.create({
     color: "#DC4A4A",
   },
   card: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     overflow: "hidden",
     marginBottom: 22,
   },
   dangerCard: {
-    borderColor: "#F3C9C9",
+    borderColor: "#7A3A3A",
   },
   row: {
     flexDirection: "row",
@@ -1269,7 +1293,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   rowPressed: {
-    backgroundColor: "#F3F8F7",
+    backgroundColor: colors.surface,
   },
   rowText: {
     flex: 1,
@@ -1277,12 +1301,12 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   rowDescription: {
     fontSize: 12,
     lineHeight: 17,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 3,
   },
   rowValue: {
@@ -1293,7 +1317,7 @@ const styles = StyleSheet.create({
   rowValueText: {
     fontSize: 15,
     fontWeight: "800",
-    color: Colors.primary,
+    color: colors.primary,
   },
   rowIcon: {
     width: 36,
@@ -1303,14 +1327,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rowIconWarm: {
-    backgroundColor: "#F7EDE6",
+    backgroundColor: colors.surface,
   },
   rowIconCool: {
-    backgroundColor: "#E6F2F2",
+    backgroundColor: colors.surface,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
     marginLeft: 16,
   },
   blockRow: {
@@ -1320,10 +1344,10 @@ const styles = StyleSheet.create({
   },
   segments: {
     flexDirection: "row",
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     padding: 4,
     gap: 4,
   },
@@ -1337,35 +1361,35 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   segmentActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   segmentText: {
     fontSize: 13,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   segmentTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   radio: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   radioActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
   },
   radioDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   counter: {
     flexDirection: "row",
@@ -1377,8 +1401,8 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1390,25 +1414,25 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 14,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   viewButton: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 9,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   viewButtonText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   sizeText: {
     fontSize: 14,
     fontWeight: "800",
-    color: Colors.primary,
+    color: colors.primary,
   },
   backupActions: {
     flexDirection: "row",
@@ -1419,7 +1443,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderRadius: 13,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1428,15 +1452,15 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
   secondaryButton: {
     flex: 1,
     height: 46,
     borderRadius: 13,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1445,7 +1469,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   buttonDisabled: {
     opacity: 0.55,
@@ -1457,14 +1481,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: "#EAF3F2",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#CFE2E0",
+    borderColor: colors.border,
   },
   replayButtonText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   dangerButton: {
     flexDirection: "row",
@@ -1475,7 +1499,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: "#FDECEC",
     borderWidth: 1,
-    borderColor: "#F3C9C9",
+    borderColor: "#7A3A3A",
   },
   dangerButtonText: {
     fontSize: 12,
@@ -1492,17 +1516,17 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 16,
     marginBottom: 6,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   footerBrand: {
     fontSize: 15,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   footerVersion: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.primary,
+    color: colors.primary,
     marginTop: 2,
   },
   changelogButton: {
@@ -1513,18 +1537,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   changelogButtonText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   copyright: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 6,
   },
   modalOverlay: {
@@ -1536,7 +1560,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
   },
   sheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 20,
@@ -1549,7 +1573,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 5,
     borderRadius: 3,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
   },
   sheetHeader: {
     flexDirection: "row",
@@ -1564,34 +1588,34 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 20,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   sheetSubtitle: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 3,
   },
   closeButton: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   limitCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     padding: 16,
   },
   limitLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     textAlign: "center",
     textTransform: "uppercase",
     letterSpacing: 0.4,
@@ -1607,15 +1631,15 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 13,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   limitAdjustButtonPrimary: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   limitValueWrap: {
     flex: 1,
@@ -1624,12 +1648,12 @@ const styles = StyleSheet.create({
   limitValue: {
     fontSize: 28,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   limitInput: {
     fontSize: 28,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
     textAlign: "center",
     padding: 0,
     minWidth: 120,
@@ -1637,7 +1661,7 @@ const styles = StyleSheet.create({
   presetsLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 18,
     marginBottom: 8,
     textTransform: "uppercase",
@@ -1652,21 +1676,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   presetChipActive: {
-    backgroundColor: "#EAF3F2",
-    borderColor: Colors.primary,
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
   },
   presetChipText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   presetChipTextActive: {
-    color: Colors.primary,
+    color: colors.primary,
   },
   sheetActions: {
     flexDirection: "row",
@@ -1677,40 +1701,40 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 13,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   sheetCancelText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   sheetSaveButton: {
     flex: 1,
     height: 48,
     borderRadius: 13,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   sheetSaveText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
   input: {
     height: 50,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     fontSize: 15,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   centerOverlay: {
     flex: 1,
@@ -1719,7 +1743,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.45)",
   },
   centerCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 24,
     padding: 20,
     maxHeight: "82%",
@@ -1739,12 +1763,12 @@ const styles = StyleSheet.create({
   centerTitle: {
     fontSize: 19,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   centerSubtitle: {
     fontSize: 12,
     lineHeight: 18,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 6,
   },
   allergyScroll: {
@@ -1762,26 +1786,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 999,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   chipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   chipTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   centerDoneButton: {
     height: 48,
     borderRadius: 13,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 18,
@@ -1789,16 +1813,16 @@ const styles = StyleSheet.create({
   centerDoneText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
   changelogScroll: {
     marginTop: 14,
   },
   releaseCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     padding: 14,
     marginBottom: 10,
   },
@@ -1811,23 +1835,24 @@ const styles = StyleSheet.create({
   releaseTag: {
     fontSize: 14,
     fontWeight: "800",
-    color: Colors.primary,
+    color: colors.primary,
   },
   releaseDate: {
     fontSize: 11,
     fontWeight: "600",
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   releaseName: {
     fontSize: 13,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
     marginTop: 6,
   },
   releaseBody: {
     fontSize: 12,
     lineHeight: 18,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 6,
   },
 });
+}

@@ -14,7 +14,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import { getDishById } from "@/data/dishes";
 import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
@@ -25,6 +26,8 @@ import { eq } from "drizzle-orm";
 type DetailTab = "Ingredients" | "Steps";
 
 export default function DishDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const staticDish = useMemo(() => getDishById(typeof id === "string" ? id : ""), [id]);
   const [dbDish, setDbDish] = useState(staticDish);
@@ -59,7 +62,7 @@ export default function DishDetailScreen() {
       <SafeAreaView style={styles.safeArea} edges={["top"]}>
         <View style={styles.container}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <ChevronLeft color={Colors.text} size={24} />
+            <ChevronLeft color={colors.text} size={24} />
           </Pressable>
           <Text style={styles.notFound}>Loading dish...</Text>
         </View>
@@ -72,7 +75,7 @@ export default function DishDetailScreen() {
       <SafeAreaView style={styles.safeArea} edges={["top"]}>
         <View style={styles.container}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <ChevronLeft color={Colors.text} size={24} />
+            <ChevronLeft color={colors.text} size={24} />
           </Pressable>
           <Text style={styles.notFound}>Dish not found.</Text>
         </View>
@@ -90,7 +93,7 @@ export default function DishDetailScreen() {
           onPress={() => router.back()}
           hitSlop={8}
         >
-          <ChevronLeft color={Colors.text} size={24} />
+          <ChevronLeft color={colors.text} size={24} />
         </Pressable>
         <Text style={styles.navTitle} numberOfLines={1}>
           {dish.title}
@@ -101,7 +104,7 @@ export default function DishDetailScreen() {
           style={styles.backButton}
           onPress={() => router.push("/(tabs)/create")}
         >
-          <Pencil color={Colors.primary} size={20} />
+          <Pencil color={colors.primary} size={20} />
         </Pressable>
       </View>
 
@@ -120,11 +123,11 @@ export default function DishDetailScreen() {
 
             <View style={styles.metaRow}>
               <View style={styles.metaPill}>
-                <Clock color={Colors.secondary} size={14} />
+                <Clock color={colors.secondary} size={14} />
                 <Text style={styles.metaPillText}>{dish.minutes} min cook</Text>
               </View>
               <View style={styles.metaPill}>
-                <Clock color={Colors.secondary} size={14} />
+                <Clock color={colors.secondary} size={14} />
                 <Text style={styles.metaPillText}>{dish.prepMinutes} min prep</Text>
               </View>
               <View style={styles.metaPill}>
@@ -134,7 +137,7 @@ export default function DishDetailScreen() {
 
             <View style={styles.servingsRow}>
               <View style={styles.servingsLabel}>
-                <Users color={Colors.secondary} size={16} />
+                <Users color={colors.secondary} size={16} />
                 <Text style={styles.servingsText}>Servings</Text>
               </View>
               <View style={styles.servingsControl}>
@@ -144,7 +147,7 @@ export default function DishDetailScreen() {
                   style={styles.servingsButton}
                   onPress={() => setServings((value) => Math.max(1, value - 1))}
                 >
-                  <Minus color={Colors.primary} size={16} />
+                  <Minus color={colors.primary} size={16} />
                 </Pressable>
                 <TextInput
                   accessibilityLabel="Servings count"
@@ -172,7 +175,7 @@ export default function DishDetailScreen() {
                   style={styles.servingsButton}
                   onPress={() => setServings((value) => Math.min(99, value + 1))}
                 >
-                  <Plus color={Colors.primary} size={16} />
+                  <Plus color={colors.primary} size={16} />
                 </Pressable>
               </View>
             </View>
@@ -246,11 +249,11 @@ export default function DishDetailScreen() {
 
       <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Pressable accessibilityRole="button" style={styles.primaryButton}>
-          <ChefHat color={Colors.white} size={18} />
+          <ChefHat color={colors.white} size={18} />
           <Text style={styles.primaryButtonText}>Lets cook</Text>
         </Pressable>
         <Pressable accessibilityRole="button" style={styles.secondaryButton}>
-          <ShoppingBasket color={Colors.primary} size={18} />
+          <ShoppingBasket color={colors.primary} size={18} />
           <Text style={styles.secondaryButtonText}>Add Missing to Palengke</Text>
         </Pressable>
       </View>
@@ -258,10 +261,11 @@ export default function DishDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   container: {
     flex: 1,
@@ -278,9 +282,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -289,7 +293,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
@@ -301,13 +305,13 @@ const styles = StyleSheet.create({
   notFound: {
     marginTop: 24,
     fontSize: 16,
-    color: Colors.textMuted,
+    color: colors.textMuted,
   },
   topCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     overflow: "hidden",
   },
   coverImage: {
@@ -328,12 +332,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 24,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   dishPrice: {
     fontSize: 22,
     fontWeight: "800",
-    color: Colors.tertiary,
+    color: colors.tertiary,
   },
   metaRow: {
     flexDirection: "row",
@@ -345,9 +349,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
@@ -355,13 +359,13 @@ const styles = StyleSheet.create({
   metaPillText: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   servingsRow: {
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: colors.border,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -374,7 +378,7 @@ const styles = StyleSheet.create({
   servingsText: {
     fontSize: 15,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   servingsControl: {
     flexDirection: "row",
@@ -385,9 +389,9 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -396,7 +400,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
@@ -410,23 +414,23 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   tabButtonActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   tabText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   tabTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   listSection: {
     gap: 10,
@@ -435,9 +439,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 14,
   },
@@ -447,17 +451,17 @@ const styles = StyleSheet.create({
   ingredientName: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   ingredientMeta: {
     fontSize: 13,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 4,
   },
   ingredientPrice: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.tertiary,
+    color: colors.tertiary,
     marginTop: 6,
   },
   stockBadge: {
@@ -467,29 +471,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   inStockBadge: {
-    backgroundColor: "#E6F2F2",
-    borderColor: "#BFDCDD",
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
   },
   toBuyBadge: {
-    backgroundColor: "#FFF7ED",
-    borderColor: "#F0DEC8",
+    backgroundColor: colors.surface,
+    borderColor: colors.secondary,
   },
   stockBadgeText: {
     fontSize: 12,
     fontWeight: "700",
   },
   inStockText: {
-    color: Colors.primary,
+    color: colors.primary,
   },
   toBuyText: {
-    color: Colors.secondary,
+    color: colors.secondary,
   },
   stepCard: {
     flexDirection: "row",
     gap: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 14,
   },
@@ -497,13 +501,13 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 1,
   },
   stepNumberText: {
-    color: Colors.white,
+    color: colors.white,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -511,20 +515,20 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     lineHeight: 21,
-    color: Colors.text,
+    color: colors.text,
   },
   actions: {
     gap: 10,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: colors.border,
   },
   primaryButton: {
     height: 50,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -533,14 +537,14 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
   secondaryButton: {
     height: 50,
     borderRadius: 14,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -549,6 +553,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
 });
+}

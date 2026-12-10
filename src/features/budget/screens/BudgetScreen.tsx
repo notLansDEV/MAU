@@ -18,7 +18,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G, Line } from "react-native-svg";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 
 import type { Entry, EntryChange, MarketSection } from "@/features/budget/types";
 import { entriesStore } from "@/features/budget/entriesStore";
@@ -40,6 +41,8 @@ import {
 import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 
 export default function BudgetScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [budget, setBudget] = useState(WEEKLY_BUDGET);
   const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
@@ -515,14 +518,14 @@ export default function BudgetScreen() {
               <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Open settings" style={styles.menuButton} onPress={() => router.push("/settings")}>
-              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
 
         <View style={styles.progressCard}>
           <Pressable style={styles.targetButton} accessibilityRole="button" accessibilityLabel="Set budget target" onPress={openTargetModal}>
-            <Target color={Colors.primary} size={16} />
+            <Target color={colors.primary} size={16} />
             <Text style={styles.targetButtonText}>Target</Text>
           </Pressable>
 
@@ -580,7 +583,7 @@ export default function BudgetScreen() {
               return (
                 <View key={seg.section} pointerEvents="none" style={StyleSheet.absoluteFill}>
                   <View style={[styles.cornerIcon, { position: "absolute", left: cx - 14, top: cy - 14, backgroundColor: meta.color, borderColor: meta.color }]}>
-                    <Icon color={Colors.white} size={14} />
+                    <Icon color={colors.white} size={14} />
                   </View>
                   <View style={{ position: "absolute", left: labelLeft, top: cy + 16, width: labelWidth }}>
                     <Text style={[styles.cornerLabel, { textAlign }]} numberOfLines={1}>{seg.section}</Text>
@@ -603,7 +606,7 @@ export default function BudgetScreen() {
             <Text style={styles.entriesLabel}>Current week budget</Text>
             <Pressable style={styles.entriesDropdown} onPress={() => setEntriesVisible(true)}>
               <Text style={styles.entriesDropdownText}>{entries.length} entries</Text>
-              <ChevronDown color={Colors.text} size={16} />
+              <ChevronDown color={colors.text} size={16} />
             </Pressable>
           </View>
 
@@ -618,14 +621,14 @@ export default function BudgetScreen() {
               onPress={() => setMinusModalVisible(true)}
               accessibilityLabel="Add expense"
             >
-              <Minus color={Colors.primary} size={28} />
+              <Minus color={colors.primary} size={28} />
             </Pressable>
             <Pressable
               style={[styles.bigAdjustBtn, styles.bigAdjustBtnPrimary]}
               onPress={() => setAddModalVisible(true)}
               accessibilityLabel="Add budget"
             >
-              <Plus color={Colors.white} size={28} />
+              <Plus color={colors.white} size={28} />
             </Pressable>
           </View>
         </Pressable>
@@ -671,7 +674,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Add to your budget</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeAddModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
 
@@ -681,7 +684,7 @@ export default function BudgetScreen() {
                 const Icon = cat.icon;
                 const active = addCategory === cat.id;
                 const isAdd = cat.id === "add";
-                const catColor = cat.color || Colors.primary;
+                const catColor = cat.color || colors.primary;
                 return (
                   <Pressable
                     key={cat.id}
@@ -693,17 +696,17 @@ export default function BudgetScreen() {
                     ]}
                     onPress={() => { if (isAdd) { openCustomizeModal("add"); return; } setAddCategory(cat.id); }}
                   >
-                    {cat.emoji ? <Text style={{ fontSize: 18 }}>{cat.emoji}</Text> : <Icon color={isAdd ? Colors.textMuted : Colors.white} size={18} />}
-                    <Text style={[styles.categoryChipText, !isAdd && { color: Colors.white }, isAdd && { color: Colors.textMuted }]} numberOfLines={1}>{cat.label}</Text>
+                    {cat.emoji ? <Text style={{ fontSize: 18 }}>{cat.emoji}</Text> : <Icon color={isAdd ? colors.textMuted : colors.white} size={18} />}
+                    <Text style={[styles.categoryChipText, !isAdd && { color: colors.white }, isAdd && { color: colors.textMuted }]} numberOfLines={1}>{cat.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             <Text style={styles.fieldLabel}>Amount</Text>
-            <TextInput value={addAmount} onChangeText={(v) => setAddAmount(v.replace(/[^0-9.]/g, ""))} placeholder="P 0" placeholderTextColor={Colors.textMuted} keyboardType="numeric" style={styles.input} />
+            <TextInput value={addAmount} onChangeText={(v) => setAddAmount(v.replace(/[^0-9.]/g, ""))} placeholder="P 0" placeholderTextColor={colors.textMuted} keyboardType="numeric" style={styles.input} />
             <Text style={styles.fieldLabel}>Description (optional)</Text>
-            <TextInput value={addDesc} onChangeText={setAddDesc} placeholder="e.g. Extra allowance" placeholderTextColor={Colors.textMuted} style={styles.input} />
+            <TextInput value={addDesc} onChangeText={setAddDesc} placeholder="e.g. Extra allowance" placeholderTextColor={colors.textMuted} style={styles.input} />
 
             <View style={styles.sheetActions}>
               <Pressable style={styles.secondaryBtn} onPress={closeAddModal}><Text style={styles.secondaryBtnText}>Cancel</Text></Pressable>
@@ -728,7 +731,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Log your spending</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeMinusModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
 
@@ -738,7 +741,7 @@ export default function BudgetScreen() {
                 const Icon = cat.icon;
                 const active = minusCategory === cat.id;
                 const isAdd = cat.id === "add";
-                const catColor = cat.color || Colors.primary;
+                const catColor = cat.color || colors.primary;
                 return (
                   <Pressable
                     key={cat.id}
@@ -750,17 +753,17 @@ export default function BudgetScreen() {
                     ]}
                     onPress={() => { if (isAdd) { openCustomizeModal("minus"); return; } setMinusCategory(cat.id); }}
                   >
-                    {cat.emoji ? <Text style={{ fontSize: 18 }}>{cat.emoji}</Text> : <Icon color={isAdd ? Colors.textMuted : Colors.white} size={18} />}
-                    <Text style={[styles.categoryChipText, !isAdd && { color: Colors.white }, isAdd && { color: Colors.textMuted }]} numberOfLines={1}>{cat.label}</Text>
+                    {cat.emoji ? <Text style={{ fontSize: 18 }}>{cat.emoji}</Text> : <Icon color={isAdd ? colors.textMuted : colors.white} size={18} />}
+                    <Text style={[styles.categoryChipText, !isAdd && { color: colors.white }, isAdd && { color: colors.textMuted }]} numberOfLines={1}>{cat.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             <Text style={styles.fieldLabel}>Amount</Text>
-            <TextInput value={minusAmount} onChangeText={(v) => setMinusAmount(v.replace(/[^0-9.]/g, ""))} placeholder="P 0" placeholderTextColor={Colors.textMuted} keyboardType="numeric" style={styles.input} />
+            <TextInput value={minusAmount} onChangeText={(v) => setMinusAmount(v.replace(/[^0-9.]/g, ""))} placeholder="P 0" placeholderTextColor={colors.textMuted} keyboardType="numeric" style={styles.input} />
             <Text style={styles.fieldLabel}>Description (optional)</Text>
-            <TextInput value={minusDesc} onChangeText={setMinusDesc} placeholder="e.g. Bought kangkong" placeholderTextColor={Colors.textMuted} style={styles.input} />
+            <TextInput value={minusDesc} onChangeText={setMinusDesc} placeholder="e.g. Bought kangkong" placeholderTextColor={colors.textMuted} style={styles.input} />
 
             <View style={styles.sheetActions}>
               <Pressable style={styles.secondaryBtn} onPress={closeMinusModal}><Text style={styles.secondaryBtnText}>Cancel</Text></Pressable>
@@ -790,7 +793,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Adjust your weekly kusina budget limit</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeTargetModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
 
@@ -798,7 +801,7 @@ export default function BudgetScreen() {
               <Text style={styles.limitLabel}>Weekly Limit</Text>
               <View style={styles.limitRow}>
                 <Pressable style={styles.limitAdjustBtn} onPress={() => adjustTargetDraft(-100)}>
-                  <Minus color={Colors.primary} size={22} />
+                  <Minus color={colors.primary} size={22} />
                 </Pressable>
                 <Pressable style={styles.limitValueWrap} onPress={() => setEditingTarget(true)}>
                   {editingTarget ? (
@@ -809,14 +812,14 @@ export default function BudgetScreen() {
                       autoFocus
                       onBlur={() => setEditingTarget(false)}
                       style={styles.limitInput}
-                      selectionColor={Colors.primary}
+                      selectionColor={colors.primary}
                     />
                   ) : (
                     <Text style={styles.limitValue}>P {parsedTarget.toLocaleString()}</Text>
                   )}
                 </Pressable>
                 <Pressable style={[styles.limitAdjustBtn, styles.limitAdjustBtnPrimary]} onPress={() => adjustTargetDraft(100)}>
-                  <Plus color={Colors.white} size={22} />
+                  <Plus color={colors.white} size={22} />
                 </Pressable>
               </View>
             </View>
@@ -867,7 +870,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Pick color and icon</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeCustomizeModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -886,7 +889,7 @@ export default function BudgetScreen() {
                   <>
                     <View style={styles.previewTop}>
                       <Pressable style={[styles.previewBig, { backgroundColor: color }]} onPress={() => setIconPickerVisible(true)}>
-                        {emoji ? <Text style={styles.previewBigEmoji}>{emoji}</Text> : <PreviewIcon color={Colors.white} size={24} />}
+                        {emoji ? <Text style={styles.previewBigEmoji}>{emoji}</Text> : <PreviewIcon color={colors.white} size={24} />}
                       </Pressable>
                       <Text style={styles.previewLabel}>Tap icon to change</Text>
                     </View>
@@ -897,7 +900,7 @@ export default function BudgetScreen() {
                         <Pressable key={c} onPress={() => setColor(c)} style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotActive]} />
                       ))}
                       <Pressable style={styles.colorAddDot} onPress={() => setColorModalVisible(true)}>
-                        <Plus color={Colors.textMuted} size={14} />
+                        <Plus color={colors.textMuted} size={14} />
                       </Pressable>
                     </View>
 
@@ -906,7 +909,7 @@ export default function BudgetScreen() {
                       value={customCategoryName}
                       onChangeText={(v) => setCustomCategoryName(v.slice(0, 16))}
                       placeholder="Category name"
-                      placeholderTextColor={Colors.textMuted}
+                      placeholderTextColor={colors.textMuted}
                       style={styles.input}
                       maxLength={16}
                     />
@@ -937,7 +940,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Enter a hex color code</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeColorModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             {(() => {
@@ -952,7 +955,7 @@ export default function BudgetScreen() {
                 <>
                   <Text style={styles.fieldLabel}>Hex color</Text>
                   <View style={styles.hexRow}>
-                    <TextInput value={hex} onChangeText={setHex} placeholder="#ffffff" placeholderTextColor={Colors.textMuted} style={styles.hexInput} autoCapitalize="none" />
+                    <TextInput value={hex} onChangeText={setHex} placeholder="#ffffff" placeholderTextColor={colors.textMuted} style={styles.hexInput} autoCapitalize="none" />
                     <View style={[styles.colorPreview, { backgroundColor: preview }]} />
                   </View>
                   <View style={styles.sheetActions}>
@@ -992,7 +995,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Most common budget icons</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeIconPicker}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             {(() => {
@@ -1005,7 +1008,7 @@ export default function BudgetScreen() {
               const filtered = BUDGET_ICONS.filter((i) => i.id.includes(q));
               return (
                 <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                  <TextInput value={iconSearch} onChangeText={setIconSearch} placeholder="Search icon..." placeholderTextColor={Colors.textMuted} style={styles.input} />
+                  <TextInput value={iconSearch} onChangeText={setIconSearch} placeholder="Search icon..." placeholderTextColor={colors.textMuted} style={styles.input} />
                   <View style={[styles.iconGrid, { marginTop: 12 }]}>
                     {filtered.map((item) => {
                       const Icon = item.icon;
@@ -1015,12 +1018,12 @@ export default function BudgetScreen() {
                           key={item.id}
                           style={[
                             styles.iconPick,
-                            { backgroundColor: color, borderColor: active ? Colors.text : color },
+                            { backgroundColor: color, borderColor: active ? colors.text : color },
                             active && styles.iconPickActive,
                           ]}
                           onPress={() => { setIconId(item.id); setEmoji(""); closeIconPicker(); }}
                         >
-                          <Icon color={Colors.white} size={26} />
+                          <Icon color={colors.white} size={26} />
                         </Pressable>
                       );
                     })}
@@ -1049,7 +1052,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Use emoji as icon (max 3)</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeEmojiModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             {(() => {
@@ -1059,7 +1062,7 @@ export default function BudgetScreen() {
               return (
                 <>
                   <Text style={styles.fieldLabel}>Emoji</Text>
-                  <TextInput value={emoji} onChangeText={(v) => setEmoji(Array.from(v).slice(0, 3).join(""))} placeholder="Type emoji..." placeholderTextColor={Colors.textMuted} style={styles.input} />
+                  <TextInput value={emoji} onChangeText={(v) => setEmoji(Array.from(v).slice(0, 3).join(""))} placeholder="Type emoji..." placeholderTextColor={colors.textMuted} style={styles.input} />
                   <View style={styles.sheetActions}>
                     <Pressable style={styles.secondaryBtn} onPress={closeEmojiModal}><Text style={styles.secondaryBtnText}>Cancel</Text></Pressable>
                     <Pressable style={styles.primaryBtn} onPress={closeEmojiModal}><Text style={styles.primaryBtnText}>Done</Text></Pressable>
@@ -1085,7 +1088,7 @@ export default function BudgetScreen() {
                 <Text style={styles.sheetSubtitle}>Current week spending</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeEntriesModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
@@ -1095,14 +1098,14 @@ export default function BudgetScreen() {
                 const addMeta = ADD_CATEGORIES.find((c) => c.label === entry.section);
                 const meta = !isAdd ? SECTION_META[entry.section as MarketSection] : null;
                 const Icon = isAdd ? (addMeta?.icon ?? Banknote) : (meta?.icon ?? Leaf);
-                const color = isAdd ? "#22A06A" : (meta?.color ?? Colors.textMuted);
+                const color = isAdd ? "#22A06A" : (meta?.color ?? colors.textMuted);
                 const expanded = expandedEntryId === entry.id;
                 const changes = entryChanges.filter((c) => c.date === TODAY_LABEL && c.entryId === entry.id);
                 return (
                   <View key={entry.id}>
                     <Pressable style={styles.entryRow} onPress={() => setExpandedEntryId(expanded ? null : entry.id)}>
                       <View style={[styles.entryIcon, { backgroundColor: color }]}>
-                        <Icon color={Colors.white} size={18} />
+                        <Icon color={colors.white} size={18} />
                       </View>
                       <View style={styles.entryInfo}>
                         <Text style={styles.entryName}>{entry.name}</Text>
@@ -1119,7 +1122,7 @@ export default function BudgetScreen() {
                             <View key={change.id} style={styles.changeRow}>
                               <View style={styles.changeTop}>
                                 <View style={styles.changeTimeWrap}>
-                                  <Clock color={Colors.textMuted} size={13} />
+                                  <Clock color={colors.textMuted} size={13} />
                                   <Text style={styles.changeTime}>{change.time}</Text>
                                 </View>
                                 <Text style={styles.changeDate}>{change.date}</Text>
@@ -1139,7 +1142,7 @@ export default function BudgetScreen() {
                         )}
                         <View style={styles.entryDetailActions}>
                           <Pressable style={styles.entryActionBtn}>
-                            <Pencil color={Colors.primary} size={15} />
+                            <Pencil color={colors.primary} size={15} />
                             <Text style={styles.entryActionText}>Edit</Text>
                           </Pressable>
                           <Pressable
@@ -1180,20 +1183,21 @@ export default function BudgetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.surface },
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingBottom: 16, gap: 12 },
   brand: { flexShrink: 1 },
-  logo: { fontSize: 32, fontWeight: "800", color: Colors.primary, letterSpacing: 1 },
-  tagline: { fontSize: 13, color: Colors.secondary, marginTop: 2, fontWeight: "500" },
+  logo: { fontSize: 32, fontWeight: "800", color: colors.primary, letterSpacing: 1 },
+  tagline: { fontSize: 13, color: colors.secondary, marginTop: 2, fontWeight: "500" },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
-  budgetPill: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, alignItems: "flex-end" },
-  budgetLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: "500" },
-  budgetValue: { fontSize: 16, fontWeight: "700", color: Colors.tertiary, marginTop: 1 },
-  menuButton: { width: 44, height: 44, borderRadius: 12, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
-  pageTitle: { fontSize: 28, fontWeight: "800", color: Colors.text },
-  pageSubtitle: { fontSize: 14, color: Colors.textMuted, marginTop: 4, marginBottom: 16 },
+  budgetPill: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, alignItems: "flex-end" },
+  budgetLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "500" },
+  budgetValue: { fontSize: 16, fontWeight: "700", color: colors.tertiary, marginTop: 1 },
+  menuButton: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  pageTitle: { fontSize: 28, fontWeight: "800", color: colors.text },
+  pageSubtitle: { fontSize: 14, color: colors.textMuted, marginTop: 4, marginBottom: 16 },
 
   progressCard: {
     paddingVertical: 8,
@@ -1210,16 +1214,16 @@ const styles = StyleSheet.create({
     minHeight: 34,
     paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 6,
     zIndex: 2,
   },
-  targetButtonText: { fontSize: 12, fontWeight: "700", color: Colors.primary },
+  targetButtonText: { fontSize: 12, fontWeight: "700", color: colors.primary },
   cornerItem: {
     position: "absolute",
     width: 84,
@@ -1237,21 +1241,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  cornerLabel: { fontSize: 10, fontWeight: "600", color: Colors.text, maxWidth: 84 },
+  cornerLabel: { fontSize: 10, fontWeight: "600", color: colors.text, maxWidth: 84 },
   cornerValue: { fontSize: 12, fontWeight: "800" },
   ringWrap: { width: 308, height: 308, alignItems: "center", justifyContent: "center" },
   ringCenter: { position: "absolute", alignItems: "center", justifyContent: "center" },
   addedCenter: { fontSize: 14, fontWeight: "800", color: "#22A06A", marginBottom: 4 },
-  ringAmount: { fontSize: 28, fontWeight: "800", color: Colors.text },
-  ringLabel: { fontSize: 12, color: Colors.textMuted, textAlign: "center", marginTop: 4, fontWeight: "600" },
+  ringAmount: { fontSize: 28, fontWeight: "800", color: colors.text },
+  ringLabel: { fontSize: 12, color: colors.textMuted, textAlign: "center", marginTop: 4, fontWeight: "600" },
 
-  entriesCard: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, borderRadius: 20, padding: 16, marginBottom: 16 },
+  entriesCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, marginBottom: 16 },
   entriesTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 },
-  entriesLabel: { fontSize: 18, fontWeight: "800", color: Colors.text },
-  entriesSub: { fontSize: 13, color: Colors.textMuted, marginTop: 4, marginBottom: 14 },
-  totalBadge: { backgroundColor: "#E6F2F2", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", alignSelf: "flex-start", marginBottom: 14, flexDirection: "row", gap: 8 },
-  totalBadgeLabel: { fontSize: 11, color: Colors.primary, fontWeight: "700" },
-  totalBadgeValue: { fontSize: 20, fontWeight: "800", color: Colors.primary, marginTop: 2 },
+  entriesLabel: { fontSize: 18, fontWeight: "800", color: colors.text },
+  entriesSub: { fontSize: 13, color: colors.textMuted, marginTop: 4, marginBottom: 14 },
+  totalBadge: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", alignSelf: "flex-start", marginBottom: 14, flexDirection: "row", gap: 8 },
+  totalBadgeLabel: { fontSize: 11, color: colors.primary, fontWeight: "700" },
+  totalBadgeValue: { fontSize: 20, fontWeight: "800", color: colors.primary, marginTop: 2 },
   entriesDropdown: {
     flexDirection: "row",
     alignItems: "center",
@@ -1259,21 +1263,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  entriesDropdownText: { fontSize: 13, fontWeight: "700", color: Colors.text },
+  entriesDropdownText: { fontSize: 13, fontWeight: "700", color: colors.text },
   budgetRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 0 },
-  bigAdjustBtn: { flex: 1, height: 56, borderRadius: 16, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
-  bigAdjustBtnPrimary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  bigAdjustBtn: { flex: 1, height: 56, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  bigAdjustBtnPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
   budgetCenter: { flex: 1, alignItems: "center" },
-  budgetCenterLabel: { fontSize: 12, color: Colors.textMuted, fontWeight: "600" },
-  budgetCenterValue: { fontSize: 32, fontWeight: "900", color: Colors.text, marginTop: 4 },
+  budgetCenterLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "600" },
+  budgetCenterValue: { fontSize: 32, fontWeight: "900", color: colors.text, marginTop: 4 },
   budgetCenterInput: {
     fontSize: 32,
     fontWeight: "900",
-    color: Colors.text,
+    color: colors.text,
     marginTop: 4,
     textAlign: "center",
     minWidth: 120,
@@ -1281,81 +1285,81 @@ const styles = StyleSheet.create({
   },
 
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  sectionTitle: { fontSize: 20, fontWeight: "800", color: Colors.text },
-  sectionCount: { fontSize: 13, color: Colors.textMuted, fontWeight: "600" },
-  dishList: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, borderRadius: 16, overflow: "hidden" },
-  dishListHeader: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 12, backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  dishListHeaderText: { fontSize: 12, fontWeight: "700", color: Colors.textMuted, textTransform: "uppercase" },
-  dishRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#EDF2F2", gap: 12 },
-  dishImage: { width: 46, height: 46, borderRadius: 10, backgroundColor: Colors.border },
+  sectionTitle: { fontSize: 20, fontWeight: "800", color: colors.text },
+  sectionCount: { fontSize: 13, color: colors.textMuted, fontWeight: "600" },
+  dishList: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: "hidden" },
+  dishListHeader: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border },
+  dishListHeaderText: { fontSize: 12, fontWeight: "700", color: colors.textMuted, textTransform: "uppercase" },
+  dishRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12 },
+  dishImage: { width: 46, height: 46, borderRadius: 10, backgroundColor: colors.border },
   dishInfo: { flex: 1, paddingRight: 12 },
-  dishName: { fontSize: 15, fontWeight: "600", color: Colors.text },
-  dishMeta: { fontSize: 12, color: Colors.textMuted, marginTop: 3, fontWeight: "500" },
-  dishCost: { fontSize: 15, fontWeight: "700", color: Colors.text },
-  dishTotalRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 14, backgroundColor: "#F8FBFB" },
-  dishTotalLabel: { fontSize: 15, fontWeight: "800", color: Colors.text },
-  dishTotalValue: { fontSize: 16, fontWeight: "800", color: Colors.primary },
+  dishName: { fontSize: 15, fontWeight: "600", color: colors.text },
+  dishMeta: { fontSize: 12, color: colors.textMuted, marginTop: 3, fontWeight: "500" },
+  dishCost: { fontSize: 15, fontWeight: "700", color: colors.text },
+  dishTotalRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 14, backgroundColor: colors.surface },
+  dishTotalLabel: { fontSize: 15, fontWeight: "800", color: colors.text },
+  dishTotalValue: { fontSize: 16, fontWeight: "800", color: colors.primary },
 
   modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
   modalBackdrop: { ...StyleSheet.absoluteFill },
   modalDismissArea: { flex: 1 },
-  sheet: { backgroundColor: Colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 8, maxHeight: "85%" },
+  sheet: { backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 8, maxHeight: "85%" },
   dragHandleArea: { alignItems: "center", paddingVertical: 12, paddingHorizontal: 20 },
-  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: "#D7DFDF" },
+  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: colors.border },
   sheetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 },
-  sheetTitle: { fontSize: 22, fontWeight: "800", color: Colors.text },
-  sheetSubtitle: { fontSize: 14, color: Colors.textMuted, marginTop: 4 },
-  closeButton: { width: 36, height: 36, borderRadius: 10, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
+  sheetTitle: { fontSize: 22, fontWeight: "800", color: colors.text },
+  sheetSubtitle: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
+  closeButton: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   limitCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 18,
     padding: 16,
     marginBottom: 16,
   },
-  limitLabel: { fontSize: 13, fontWeight: "700", color: Colors.textMuted, textAlign: "center", marginBottom: 14 },
+  limitLabel: { fontSize: 13, fontWeight: "700", color: colors.textMuted, textAlign: "center", marginBottom: 14 },
   limitRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   limitAdjustBtn: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  limitAdjustBtnPrimary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  limitAdjustBtnPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
   limitValueWrap: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 48 },
-  limitValue: { fontSize: 34, fontWeight: "800", color: Colors.text },
+  limitValue: { fontSize: 34, fontWeight: "800", color: colors.text },
   limitInput: {
     fontSize: 34,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
     textAlign: "center",
     minWidth: 120,
     paddingVertical: 0,
   },
-  presetsLabel: { fontSize: 14, fontWeight: "700", color: Colors.text, marginBottom: 10 },
+  presetsLabel: { fontSize: 14, fontWeight: "700", color: colors.text, marginBottom: 10 },
   presetsRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 8 },
   presetChip: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  presetChipActive: { backgroundColor: "#E6F2F2", borderColor: Colors.primary },
-  presetChipText: { fontSize: 14, fontWeight: "700", color: Colors.textMuted },
-  presetChipTextActive: { color: Colors.primary },
+  presetChipActive: { backgroundColor: "#E6F2F2", borderColor: colors.primary },
+  presetChipText: { fontSize: 14, fontWeight: "700", color: colors.textMuted },
+  presetChipTextActive: { color: colors.primary },
   categoryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 8 },
   categoryChip: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: "transparent",
     alignItems: "center",
@@ -1363,14 +1367,14 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 6,
   },
-  categoryChipActive: { backgroundColor: "#E6F2F2", borderColor: Colors.primary },
-  categoryChipDashed: { borderStyle: "dashed", borderWidth: 1.5, borderColor: "#9FB3B3", backgroundColor: Colors.white },
-  categoryChipSelected: { borderColor: Colors.text },
-  categoryChipText: { fontSize: 10, fontWeight: "700", color: Colors.textMuted, textAlign: "center" },
-  categoryChipTextActive: { color: Colors.primary },
+  categoryChipActive: { backgroundColor: colors.surface, borderColor: colors.primary },
+  categoryChipDashed: { borderStyle: "dashed", borderWidth: 1.5, borderColor: "#9FB3B3", backgroundColor: colors.white },
+  categoryChipSelected: { borderColor: colors.text },
+  categoryChipText: { fontSize: 10, fontWeight: "700", color: colors.textMuted, textAlign: "center" },
+  categoryChipTextActive: { color: colors.primary },
   colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center", paddingVertical: 4, paddingHorizontal: 2 },
   colorDot: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: "transparent" },
-  colorDotActive: { borderColor: Colors.text },
+  colorDotActive: { borderColor: colors.text },
   colorAddDot: {
     width: 30,
     height: 30,
@@ -1380,7 +1384,7 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   hexRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
   hexInput: {
@@ -1388,16 +1392,16 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     paddingHorizontal: 12,
     fontSize: 14,
-    color: Colors.text,
+    color: colors.text,
   },
   colorPreviewWrap: { alignItems: "center", gap: 4 },
   colorPreview: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   emojiPreview: { fontSize: 18 },
-  previewLabel: { fontSize: 10, color: Colors.textMuted, fontWeight: "600" },
+  previewLabel: { fontSize: 10, color: colors.textMuted, fontWeight: "600" },
   previewTop: { alignItems: "center", justifyContent: "center", marginBottom: 8, marginTop: 4, gap: 8 },
   previewBig: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
   previewBigEmoji: { fontSize: 28 },
@@ -1407,13 +1411,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  emojiInsteadText: { fontSize: 13, fontWeight: "700", color: Colors.text },
+  emojiInsteadText: { fontSize: 13, fontWeight: "700", color: colors.text },
   emojiInsteadTextBtn: { alignSelf: "center", marginTop: 14, paddingVertical: 8 },
-  emojiInsteadTextLink: { fontSize: 14, fontWeight: "700", color: Colors.primary, textDecorationLine: "underline" },
+  emojiInsteadTextLink: { fontSize: 14, fontWeight: "700", color: colors.primary, textDecorationLine: "underline" },
   selectedPreviewRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1421,13 +1425,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   selectedPreviewIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  selectedPreviewName: { fontSize: 14, fontWeight: "700", color: Colors.text },
-  selectedPreviewColor: { fontSize: 12, color: Colors.textMuted, marginTop: 2, fontWeight: "600" },
+  selectedPreviewName: { fontSize: 14, fontWeight: "700", color: colors.text },
+  selectedPreviewColor: { fontSize: 12, color: colors.textMuted, marginTop: 2, fontWeight: "600" },
   iconRow: { gap: 8, paddingVertical: 4 },
   iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center", paddingVertical: 4 },
   iconPick: {
@@ -1440,80 +1444,80 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   iconPickActive: {
-    borderColor: Colors.text,
+    borderColor: colors.text,
   },
-  fieldLabel: { fontSize: 14, fontWeight: "700", color: Colors.text, marginBottom: 8, marginTop: 10 },
+  fieldLabel: { fontSize: 14, fontWeight: "700", color: colors.text, marginBottom: 8, marginTop: 10 },
   input: {
     height: 48,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     fontSize: 15,
-    color: Colors.text,
+    color: colors.text,
   },
   sheetActions: { flexDirection: "row", gap: 10, marginTop: 18 },
   secondaryBtn: {
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  secondaryBtnText: { fontSize: 15, fontWeight: "700", color: Colors.text },
+  secondaryBtnText: { fontSize: 15, fontWeight: "700", color: colors.text },
   primaryBtn: {
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryBtnText: { fontSize: 15, fontWeight: "700", color: Colors.white },
+  primaryBtnText: { fontSize: 15, fontWeight: "700", color: colors.white },
   entryRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#EDF2F2" },
   entryIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   entryInfo: { flex: 1 },
-  entryName: { fontSize: 15, fontWeight: "700", color: Colors.text },
-  entrySection: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  entryAmount: { fontSize: 15, fontWeight: "800", color: Colors.text },
+  entryName: { fontSize: 15, fontWeight: "700", color: colors.text },
+  entrySection: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  entryAmount: { fontSize: 15, fontWeight: "800", color: colors.text },
   entryAmountAdd: { color: "#22A06A" },
-  entriesTotalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 14, marginTop: 4, borderTopWidth: 1, borderTopColor: Colors.border },
-  entriesTotalLabel: { fontSize: 16, fontWeight: "800", color: Colors.text },
-  entriesTotalValue: { fontSize: 18, fontWeight: "800", color: Colors.primary },
+  entriesTotalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 14, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.border },
+  entriesTotalLabel: { fontSize: 16, fontWeight: "800", color: colors.text },
+  entriesTotalValue: { fontSize: 18, fontWeight: "800", color: colors.primary },
   addedTop: { fontSize: 14, fontWeight: "800", color: "#22A06A", marginTop: 4 },
-  entriesDateLabel: { fontSize: 13, fontWeight: "700", color: Colors.textMuted, marginBottom: 8, marginTop: 2 },
+  entriesDateLabel: { fontSize: 13, fontWeight: "700", color: colors.textMuted, marginBottom: 8, marginTop: 2 },
   entryDetailCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 12,
     marginBottom: 10,
     marginTop: -2,
   },
-  entryDetailEmpty: { fontSize: 13, color: Colors.textMuted, fontWeight: "500" },
+  entryDetailEmpty: { fontSize: 13, color: colors.textMuted, fontWeight: "500" },
   changeRow: { marginBottom: 8 },
   changeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   changeTimeWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
-  changeTime: { fontSize: 12, color: Colors.textMuted, fontWeight: "600" },
-  changeDate: { fontSize: 12, color: Colors.textMuted, fontWeight: "500" },
+  changeTime: { fontSize: 12, color: colors.textMuted, fontWeight: "600" },
+  changeDate: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   changeAmounts: { flexDirection: "row", gap: 10 },
   changeCard: {
     flex: 1,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
-  changeCardLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: "600", marginBottom: 2 },
-  changeWas: { fontSize: 15, color: Colors.textMuted, fontWeight: "700" },
-  changeNow: { fontSize: 15, color: Colors.text, fontWeight: "800" },
+  changeCardLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "600", marginBottom: 2 },
+  changeWas: { fontSize: 15, color: colors.textMuted, fontWeight: "700" },
+  changeNow: { fontSize: 15, color: colors.text, fontWeight: "800" },
   entryDetailActions: { flexDirection: "row", justifyContent: "space-between", gap: 10, marginTop: 10 },
   entryActionBtn: {
     flexDirection: "row",
@@ -1525,8 +1529,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#E6F2F2",
   },
   entryActionBtnDanger: { backgroundColor: "#FDECEC" },
-  entryActionText: { fontSize: 13, fontWeight: "700", color: Colors.primary },
+  entryActionText: { fontSize: 13, fontWeight: "700", color: colors.primary },
   entryActionTextDanger: { color: "#DC4A4A" },
   historyBtn: { alignSelf: "flex-start", marginTop: 10, paddingVertical: 6 },
-  historyBtnText: { fontSize: 13, fontWeight: "700", color: Colors.primary, textDecorationLine: "underline" },
+  historyBtnText: { fontSize: 13, fontWeight: "700", color: colors.primary, textDecorationLine: "underline" },
 });
+}

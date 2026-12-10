@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import {
   ALLERGY_OPTIONS,
   DEFAULT_SETTINGS,
@@ -22,11 +23,21 @@ import {
   type AppSettings,
 } from "@/features/settings/settingsStore";
 
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+const isNewArchitecture = Boolean(
+  (globalThis as { nativeFabricUIManager?: unknown }).nativeFabricUIManager,
+);
+
+if (
+  Platform.OS === "android" &&
+  !isNewArchitecture &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
 function Radio({ checked }: { checked: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.radio, checked && styles.radioActive]}>
       {checked ? <View style={styles.radioDot} /> : null}
@@ -45,6 +56,8 @@ function RadioRow({
   checked: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -62,6 +75,8 @@ function RadioRow({
 }
 
 export default function HealthAllergiesScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [customIngredient, setCustomIngredient] = useState("");
@@ -165,7 +180,7 @@ export default function HealthAllergiesScreen() {
           onPress={() => router.back()}
           hitSlop={8}
         >
-          <ChevronLeft color={Colors.text} size={24} />
+          <ChevronLeft color={colors.text} size={24} />
         </Pressable>
         <View style={styles.navTitleWrap}>
           <Text style={styles.navTitle}>Allergies &amp; Health</Text>
@@ -191,7 +206,7 @@ export default function HealthAllergiesScreen() {
         <View style={styles.card}>
           <View style={styles.cardIntro}>
             <View style={styles.introIcon}>
-              <HeartPulse color={Colors.primary} size={20} />
+              <HeartPulse color={colors.primary} size={20} />
             </View>
             <View style={styles.introTextWrap}>
               <Text style={styles.introTitle}>Ingredients to avoid</Text>
@@ -240,7 +255,7 @@ export default function HealthAllergiesScreen() {
                     onPress={() => toggleAllergy(option)}
                   >
                     {active ? (
-                      <Check color={Colors.white} size={14} strokeWidth={2.5} />
+                      <Check color={colors.white} size={14} strokeWidth={2.5} />
                     ) : null}
                     <Text
                       style={[styles.chipText, active && styles.chipTextActive]}
@@ -261,7 +276,7 @@ export default function HealthAllergiesScreen() {
                 value={customIngredient}
                 onChangeText={setCustomIngredient}
                 placeholder="Add custom ingredient to avoid"
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
                 autoCorrect={false}
                 returnKeyType="done"
@@ -345,7 +360,7 @@ export default function HealthAllergiesScreen() {
           style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]}
           onPress={handleSavePreferences}
         >
-          <Check color={Colors.white} size={18} strokeWidth={2.5} />
+          <Check color={colors.white} size={18} strokeWidth={2.5} />
           <Text style={styles.saveButtonText}>Save Preferences</Text>
         </Pressable>
       </ScrollView>
@@ -353,10 +368,11 @@ export default function HealthAllergiesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   navBar: {
     flexDirection: "row",
@@ -364,22 +380,22 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   backButton: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   backButtonPressed: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   navTitleWrap: {
     flex: 1,
@@ -387,12 +403,12 @@ const styles = StyleSheet.create({
   navTitle: {
     fontSize: 22,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   navSubtitle: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
   },
   scroll: {
@@ -416,30 +432,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.3,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginBottom: 8,
     marginLeft: 4,
     textTransform: "uppercase",
   },
   countBadge: {
-    backgroundColor: "#EAF3F2",
+    backgroundColor: colors.surface,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,
-    borderColor: "#CFE2E0",
+    borderColor: colors.border,
     marginBottom: 8,
   },
   countBadgeText: {
     fontSize: 11,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   card: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     overflow: "hidden",
     marginBottom: 22,
   },
@@ -453,7 +469,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#EAF3F2",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -463,12 +479,12 @@ const styles = StyleSheet.create({
   introTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   introDescription: {
     fontSize: 13,
     lineHeight: 19,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 4,
   },
   chipSection: {
@@ -484,14 +500,14 @@ const styles = StyleSheet.create({
   chipSectionTitle: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.2,
   },
   clearAllText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   chipWrap: {
     flexDirection: "row",
@@ -500,7 +516,7 @@ const styles = StyleSheet.create({
   },
   addDivider: {
     height: 1,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
     marginTop: 16,
     marginBottom: 14,
   },
@@ -514,17 +530,17 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: 14,
     paddingHorizontal: 14,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     fontSize: 14,
-    color: Colors.text,
+    color: colors.text,
   },
   addButton: {
     minHeight: 46,
     paddingHorizontal: 18,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -537,7 +553,7 @@ const styles = StyleSheet.create({
   addButtonText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
   chip: {
     minHeight: 42,
@@ -548,13 +564,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   chipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipPressed: {
     opacity: 0.85,
@@ -562,10 +578,10 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 13,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   chipTextActive: {
-    color: Colors.white,
+    color: colors.white,
     fontWeight: "700",
   },
   row: {
@@ -576,7 +592,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   rowPressed: {
-    backgroundColor: "#F3F8F7",
+    backgroundColor: colors.surface,
   },
   rowText: {
     flex: 1,
@@ -584,42 +600,42 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   rowDescription: {
     fontSize: 12,
     lineHeight: 17,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 3,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
   },
   radio: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   radioActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
   },
   radioDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   noteContainer: {
-    backgroundColor: "#FFF8EE",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#F2DFC2",
+    borderColor: colors.border,
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
@@ -629,20 +645,20 @@ const styles = StyleSheet.create({
   noteExclamation: {
     fontSize: 14,
     fontWeight: "800",
-    color: Colors.secondary,
+    color: colors.secondary,
     marginTop: 1,
   },
   noteText: {
     flex: 1,
     fontSize: 12,
     lineHeight: 18,
-    color: Colors.text,
+    color: colors.textMuted,
   },
   saveButton: {
     marginTop: 18,
     minHeight: 52,
     borderRadius: 16,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -655,6 +671,7 @@ const styles = StyleSheet.create({
   saveButtonText: {
     fontSize: 15,
     fontWeight: "800",
-    color: Colors.white,
+    color: colors.white,
   },
 });
+}

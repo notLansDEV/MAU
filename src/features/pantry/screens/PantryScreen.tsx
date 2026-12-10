@@ -34,7 +34,8 @@ import { useFocusEffect } from "expo-router";
 import { router } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 import { entriesStore } from "@/features/budget/entriesStore";
 
@@ -56,6 +57,8 @@ import { listPalengkeItems, listStockItems, replacePalengkeItems, replaceStockIt
 import { INGREDIENT_PLACEHOLDER } from "@/constants/placeholders";
 
 export default function PantryScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [activeView, setActiveView] = useState<"stock" | "palengke">("stock");
   const [stockCategory, setStockCategory] = useState<StockCategory>("All");
@@ -844,7 +847,7 @@ export default function PantryScreen() {
               style={styles.menuButton}
               onPress={() => router.push("/settings")}
             >
-              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -873,7 +876,7 @@ export default function PantryScreen() {
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Kitchen Inventory</Text>
               <Pressable style={styles.addStockButton} onPress={openAddStock}>
-                <Plus color={Colors.white} size={16} />
+                <Plus color={colors.white} size={16} />
                 <Text style={styles.addStockText}>Add Stock</Text>
               </Pressable>
             </View>
@@ -881,7 +884,7 @@ export default function PantryScreen() {
             <View style={styles.categoryRow}>
               {STOCK_CATEGORIES.map(({ key, icon: Icon }) => {
                 const active = key === stockCategory;
-                const color = active ? Colors.white : Colors.text;
+                const color = active ? colors.white : colors.text;
                 return (
                   <Pressable
                     key={key}
@@ -943,7 +946,7 @@ export default function PantryScreen() {
                               style={styles.counterBtn}
                               onPress={() => updateCount(item.id, -1)}
                             >
-                              <Minus color={Colors.primary} size={16} />
+                              <Minus color={colors.primary} size={16} />
                             </Pressable>
                             <Text style={styles.counterValue}>
                               {item.count} {item.unit}
@@ -952,7 +955,7 @@ export default function PantryScreen() {
                               style={styles.counterBtn}
                               onPress={() => updateCount(item.id, 1)}
                             >
-                              <Plus color={Colors.primary} size={16} />
+                              <Plus color={colors.primary} size={16} />
                             </Pressable>
                           </View>
                         )}
@@ -989,17 +992,17 @@ export default function PantryScreen() {
 
             <View style={styles.palengkeTools}>
               <View style={styles.searchBar}>
-                <Search color={Colors.textMuted} size={18} />
+                <Search color={colors.textMuted} size={18} />
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
                   placeholder="Search items"
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   style={styles.searchInput}
                 />
               </View>
               <Pressable style={styles.addItemButton} onPress={openAddPalengke}>
-                <Plus color={Colors.white} size={16} />
+                <Plus color={colors.white} size={16} />
                 <Text style={styles.addItemText}>Add</Text>
               </Pressable>
             </View>
@@ -1045,7 +1048,7 @@ export default function PantryScreen() {
               {receiptWidth > 0 && receiptHeight > 0 ? (() => {
                 const w = receiptWidth;
                 const h = receiptHeight;
-                const strokeColor = "#CBD5E1";
+                const strokeColor = colors.border;
                 const strokeWidth = 1.5;
                 const inset = strokeWidth / 2;
                 const r = 16;
@@ -1087,7 +1090,7 @@ export default function PantryScreen() {
                     style={styles.receiptOverlay}
                     pointerEvents="none"
                   >
-                    <Path d={maskD} fill={Colors.surface} fillRule="evenodd" />
+                    <Path d={maskD} fill={colors.surface} fillRule="evenodd" />
                     <Path
                       d={d}
                       stroke={strokeColor}
@@ -1139,7 +1142,7 @@ export default function PantryScreen() {
                   <Text style={styles.sheetSubtitle}>Log what&apos;s in your kusina or freezer</Text>
                 </View>
                 <Pressable style={styles.closeButton} onPress={closeAddStock}>
-                  <X color={Colors.text} size={20} />
+                  <X color={colors.text} size={20} />
                 </Pressable>
               </View>
 
@@ -1149,7 +1152,7 @@ export default function PantryScreen() {
                   value={stockName}
                   onChangeText={setStockName}
                   placeholder="e.g. Soy Sauce"
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   style={styles.input}
                 />
 
@@ -1180,7 +1183,7 @@ export default function PantryScreen() {
                       onPress={openUnitFromAddStock}
                     >
                       <Text style={styles.dropdownText}>{stockUnit}</Text>
-                      <ChevronDown color={Colors.textMuted} size={18} />
+                      <ChevronDown color={colors.textMuted} size={18} />
                     </Pressable>
                   </View>
                   <View style={styles.formCol}>
@@ -1189,7 +1192,7 @@ export default function PantryScreen() {
                       value={stockQty}
                       onChangeText={setStockQty}
                       placeholder="1"
-                      placeholderTextColor={Colors.textMuted}
+                      placeholderTextColor={colors.textMuted}
                       keyboardType="numeric"
                       style={styles.input}
                     />
@@ -1259,7 +1262,7 @@ export default function PantryScreen() {
                   <Text style={styles.addMeasurementText}>+ Add measurement</Text>
                 </Pressable>
                 <Pressable style={styles.closeButton} onPress={closeUnitModal}>
-                  <X color={Colors.text} size={20} />
+                  <X color={colors.text} size={20} />
                 </Pressable>
               </View>
             </View>
@@ -1308,14 +1311,14 @@ export default function PantryScreen() {
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Add Measurement</Text>
               <Pressable style={styles.closeButton} onPress={closeMeasurementModal}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             <TextInput
               value={newMeasurement}
               onChangeText={setNewMeasurement}
               placeholder="Measurement name"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={[styles.input, { marginTop: 14 }]}
               autoFocus
             />
@@ -1381,7 +1384,7 @@ export default function PantryScreen() {
                     <View style={styles.dragHandle} />
                   </View>
                   <Pressable style={styles.detailCloseButton} onPress={closeDetail}>
-                    <X color={Colors.text} size={20} />
+                    <X color={colors.text} size={20} />
                   </Pressable>
                   <View pointerEvents="box-none" style={styles.detailCoverBadges}>
                     <View pointerEvents="none" style={styles.detailBadgeRow}>
@@ -1393,8 +1396,8 @@ export default function PantryScreen() {
                           </View>
                         );
                       })()}
-                      <View style={[styles.statusBadge, { backgroundColor: "#FFF7ED", borderColor: "#F0DEC8" }]}>
-                        <Text style={[styles.statusBadgeText, { color: Colors.secondary }]}>
+                      <View style={[styles.statusBadge, { backgroundColor: colors.surface, borderColor: colors.secondary }]}>
+                        <Text style={[styles.statusBadgeText, { color: colors.secondary }]}>
                           {getDaysLeftLabel(selectedStock.expiry)}
                         </Text>
                       </View>
@@ -1448,7 +1451,7 @@ export default function PantryScreen() {
                           setDetailAmount((v) => Math.max(0, +(v - step).toFixed(2)));
                         }}
                       >
-                        <Minus color={Colors.primary} size={18} />
+                        <Minus color={colors.primary} size={18} />
                       </Pressable>
                       <Pressable
                         style={[styles.counterBtn, styles.counterBtnPlus]}
@@ -1457,7 +1460,7 @@ export default function PantryScreen() {
                           setDetailAmount((v) => +(v + step).toFixed(2));
                         }}
                       >
-                        <Plus color={Colors.white} size={18} />
+                        <Plus color={colors.white} size={18} />
                       </Pressable>
                     </View>
                   </View>
@@ -1490,7 +1493,7 @@ export default function PantryScreen() {
                 <Text style={styles.fieldLabel}>Unit</Text>
                 <Pressable style={styles.unitSelectBtn} onPress={() => setDetailUnitModalVisible(true)}>
                   <Text style={styles.unitSelectBtnText}>{selectedStock.amountUnit}</Text>
-                  <ChevronDown color={Colors.textMuted} size={18} />
+                  <ChevronDown color={colors.textMuted} size={18} />
                 </Pressable>
 
                 <Text style={styles.fieldLabel}>Storage Location</Text>
@@ -1577,7 +1580,7 @@ export default function PantryScreen() {
               value={nameDraft}
               onChangeText={setNameDraft}
               placeholder="e.g. Chicken Breast"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
             <View style={styles.sheetActions}>
@@ -1614,7 +1617,7 @@ export default function PantryScreen() {
               value={dishDraft}
               onChangeText={setDishDraft}
               placeholder="e.g. Chicken Adobo"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
             <View style={styles.sheetActions}>
@@ -1675,7 +1678,7 @@ export default function PantryScreen() {
                         else setExpiryYear((y) => y - 12);
                       }}
                     >
-                      <ChevronLeft color={Colors.primary} size={20} />
+                      <ChevronLeft color={colors.primary} size={20} />
                     </Pressable>
                     <View style={styles.calendarHeaderCenter}>
                       {calendarView === "days" ? (
@@ -1703,7 +1706,7 @@ export default function PantryScreen() {
                         else setExpiryYear((y) => y + 12);
                       }}
                     >
-                      <ChevronRight color={Colors.primary} size={20} />
+                      <ChevronRight color={colors.primary} size={20} />
                     </Pressable>
                   </View>
 
@@ -1797,7 +1800,7 @@ export default function PantryScreen() {
             <View style={styles.imageViewerHeader}>
               <Text style={styles.sheetTitle}>{selectedStock?.name ?? "Photo"}</Text>
               <Pressable style={styles.closeButton} onPress={() => setImageViewerVisible(false)}>
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
             {selectedStock ? (
@@ -1854,7 +1857,7 @@ export default function PantryScreen() {
               value={imageDraft}
               onChangeText={setImageDraft}
               placeholder="https://..."
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
               autoCapitalize="none"
             />
@@ -1905,7 +1908,7 @@ export default function PantryScreen() {
                   </Text>
                 </View>
                 <Pressable style={styles.closeButton} onPress={closeAddPalengke}>
-                  <X color={Colors.text} size={20} />
+                  <X color={colors.text} size={20} />
                 </Pressable>
               </View>
 
@@ -1915,7 +1918,7 @@ export default function PantryScreen() {
                   value={palengkeName}
                   onChangeText={setPalengkeName}
                   placeholder="e.g. Soy Sauce"
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   style={styles.input}
                 />
 
@@ -1938,7 +1941,7 @@ export default function PantryScreen() {
                   value={palengkePrice}
                   onChangeText={setPalengkePrice}
                   placeholder="0"
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   keyboardType="numeric"
                   style={styles.input}
                 />
@@ -1948,7 +1951,7 @@ export default function PantryScreen() {
                     <Text style={styles.fieldLabel}>Unit</Text>
                     <Pressable style={styles.dropdown} onPress={() => setPalengkeUnitModalVisible(true)}>
                       <Text style={styles.dropdownText}>{palengkeUnit}</Text>
-                      <ChevronDown color={Colors.textMuted} size={18} />
+                      <ChevronDown color={colors.textMuted} size={18} />
                     </Pressable>
                   </View>
                   <View style={styles.formCol}>
@@ -1957,7 +1960,7 @@ export default function PantryScreen() {
                       value={palengkeQty}
                       onChangeText={setPalengkeQty}
                       placeholder="1"
-                      placeholderTextColor={Colors.textMuted}
+                      placeholderTextColor={colors.textMuted}
                       keyboardType="numeric"
                       style={styles.input}
                     />
@@ -1985,7 +1988,7 @@ export default function PantryScreen() {
                   value={palengkeNote}
                   onChangeText={setPalengkeNote}
                   placeholder="e.g. For Pork Sinigang"
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   style={styles.input}
                 />
 
@@ -2092,8 +2095,9 @@ export default function PantryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.surface },
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
   topBar: {
     flexDirection: "row",
@@ -2103,60 +2107,60 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   brand: { flexShrink: 1 },
-  logo: { fontSize: 32, fontWeight: "800", color: Colors.primary, letterSpacing: 1 },
-  tagline: { fontSize: 13, color: Colors.secondary, marginTop: 2, fontWeight: "500" },
+  logo: { fontSize: 32, fontWeight: "800", color: colors.primary, letterSpacing: 1 },
+  tagline: { fontSize: 13, color: colors.secondary, marginTop: 2, fontWeight: "500" },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   budgetPill: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
     alignItems: "flex-end",
   },
-  budgetLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: "500" },
-  budgetValue: { fontSize: 16, fontWeight: "700", color: Colors.tertiary, marginTop: 1 },
+  budgetLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "500" },
+  budgetValue: { fontSize: 16, fontWeight: "700", color: colors.tertiary, marginTop: 1 },
   menuButton: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   switcher: {
     flexDirection: "row",
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 4,
     marginBottom: 16,
   },
   switchButton: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center" },
-  switchButtonActive: { backgroundColor: Colors.primary },
-  switchText: { fontSize: 14, fontWeight: "700", color: Colors.textMuted },
-  switchTextActive: { color: Colors.white },
+  switchButtonActive: { backgroundColor: colors.primary },
+  switchText: { fontSize: 14, fontWeight: "700", color: colors.textMuted },
+  switchTextActive: { color: colors.white },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 24, fontWeight: "800", color: Colors.text },
+  sectionTitle: { fontSize: 24, fontWeight: "800", color: colors.text },
   addStockButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 999,
   },
-  addStockText: { color: Colors.white, fontSize: 13, fontWeight: "700" },
+  addStockText: { color: colors.white, fontSize: 13, fontWeight: "700" },
   categoryRow: {
     flexDirection: "row",
     justifyContent: "center",
@@ -2170,13 +2174,13 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  categoryChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  categoryChipText: { fontSize: 12, fontWeight: "700", color: Colors.text },
-  categoryChipTextActive: { color: Colors.white },
+  categoryChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  categoryChipText: { fontSize: 12, fontWeight: "700", color: colors.text },
+  categoryChipTextActive: { color: colors.white },
   stockList: { gap: 12 },
   emptyState: {
     paddingVertical: 32,
@@ -2185,20 +2189,20 @@ const styles = StyleSheet.create({
   },
   emptyStateText: {
     fontSize: 14,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: "600",
   },
   stockCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 16,
     padding: 12,
   },
   stockTopRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   stockImage: { width: 72, height: 72, borderRadius: 12, backgroundColor: "#E8EFEF" },
   stockInfo: { flex: 1, gap: 6 },
-  stockName: { fontSize: 16, fontWeight: "700", color: Colors.text },
+  stockName: { fontSize: 16, fontWeight: "700", color: colors.text },
   statusBadge: {
     alignSelf: "flex-start",
     paddingHorizontal: 10,
@@ -2212,9 +2216,9 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2227,32 +2231,32 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   counterValue: {
     minWidth: 36,
     textAlign: "center",
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   toBuyButton: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.secondary,
+    backgroundColor: colors.secondary,
   },
-  toBuyText: { color: Colors.white, fontSize: 13, fontWeight: "700" },
-  stockMeta: { fontSize: 12, color: Colors.textMuted },
+  toBuyText: { color: colors.white, fontSize: 13, fontWeight: "700" },
+  stockMeta: { fontSize: 12, color: colors.textMuted },
   marketCard: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     padding: 18,
     marginBottom: 14,
   },
   marketLabel: { color: "#D3E7E8", fontSize: 13, fontWeight: "600" },
-  marketTotal: { color: Colors.white, fontSize: 32, fontWeight: "800", marginTop: 4 },
+  marketTotal: { color: colors.white, fontSize: 32, fontWeight: "800", marginTop: 4 },
   marketBottomRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -2260,7 +2264,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   marketSub: { color: "#E4F0F0", fontSize: 13, fontWeight: "600" },
-  marketLeft: { color: Colors.white, fontSize: 14, fontWeight: "700" },
+  marketLeft: { color: colors.white, fontSize: 14, fontWeight: "700" },
   progressTrack: {
     height: 8,
     backgroundColor: "rgba(255,255,255,0.25)",
@@ -2270,7 +2274,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: "100%",
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 999,
   },
   palengkeTools: { flexDirection: "row", gap: 10, marginBottom: 14 },
@@ -2279,14 +2283,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 46,
   },
-  searchInput: { flex: 1, fontSize: 14, color: Colors.text, paddingVertical: 0 },
+  searchInput: { flex: 1, fontSize: 14, color: colors.text, paddingVertical: 0 },
   addItemButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -2295,17 +2299,19 @@ const styles = StyleSheet.create({
     height: 46,
     paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
-  addItemText: { color: Colors.white, fontSize: 14, fontWeight: "700" },
+  addItemText: { color: colors.white, fontSize: 14, fontWeight: "700" },
   receipt: {
-    backgroundColor: "#FFFDF5",
+    backgroundColor: colors.white,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingHorizontal: 14,
     paddingTop: 6,
     position: "relative",
     overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   receiptOverlay: {
     position: "absolute",
@@ -2321,35 +2327,35 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#D9CDB8",
+    borderBottomColor: colors.border,
     borderStyle: "dashed",
-    backgroundColor: "#FFFDF5",
+    backgroundColor: colors.white,
   },
   radio: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  radioBought: { borderColor: Colors.primary },
-  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.primary },
+  radioBought: { borderColor: colors.primary },
+  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   receiptInfo: { flex: 1 },
-  receiptName: { fontSize: 15, fontWeight: "700", color: Colors.text },
-  receiptBought: { textDecorationLine: "line-through", color: Colors.textMuted },
-  receiptFor: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  receiptPrice: { fontSize: 15, fontWeight: "700", color: Colors.tertiary },
+  receiptName: { fontSize: 15, fontWeight: "700", color: colors.text },
+  receiptBought: { textDecorationLine: "line-through", color: colors.textMuted },
+  receiptFor: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  receiptPrice: { fontSize: 15, fontWeight: "700", color: colors.tertiary },
   moveButton: {
     marginTop: 14,
     height: 50,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  moveButtonText: { color: Colors.white, fontSize: 15, fontWeight: "700" },
+  moveButtonText: { color: colors.white, fontSize: 15, fontWeight: "700" },
   modalOverlay: {
     flex: 1,
     justifyContent: "flex-end",
@@ -2366,7 +2372,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -2374,47 +2380,47 @@ const styles = StyleSheet.create({
     maxHeight: "88%",
   },
   dragHandleArea: { alignItems: "center", paddingVertical: 8, marginBottom: 4 },
-  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: Colors.border },
+  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: colors.border },
   sheetHeader: { flexDirection: "row", justifyContent: "space-between", gap: 12, marginBottom: 14, alignItems: "center" },
   sheetHeaderActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   sheetHeaderText: { flex: 1 },
-  sheetTitle: { fontSize: 24, fontWeight: "800", color: Colors.text },
-  sheetSubtitle: { fontSize: 14, color: Colors.textMuted, marginTop: 4 },
+  sheetTitle: { fontSize: 24, fontWeight: "800", color: colors.text },
+  sheetSubtitle: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
   closeButton: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  fieldLabel: { fontSize: 14, fontWeight: "700", color: Colors.text, marginBottom: 8, marginTop: 4 },
+  fieldLabel: { fontSize: 14, fontWeight: "700", color: colors.text, marginBottom: 8, marginTop: 4 },
   unitSelectBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 12,
   },
-  unitSelectBtnText: { fontSize: 14, fontWeight: "600", color: Colors.text },
+  unitSelectBtnText: { fontSize: 14, fontWeight: "600", color: colors.text },
   detailUnitList: { gap: 8 },
   detailUnitListItem: { alignSelf: "stretch" },
   input: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: Colors.text,
+    color: colors.text,
   },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   premadeRow: { marginTop: 10 },
@@ -2422,51 +2428,51 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  choiceChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  choiceChipText: { fontSize: 13, fontWeight: "600", color: Colors.text },
-  choiceChipTextActive: { color: Colors.white },
+  choiceChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  choiceChipText: { fontSize: 13, fontWeight: "600", color: colors.text },
+  choiceChipTextActive: { color: colors.white },
   formRow: { flexDirection: "row", gap: 12, marginBottom: 4 },
   formCol: { flex: 1 },
   dropdown: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  dropdownText: { fontSize: 14, color: Colors.text, fontWeight: "500" },
+  dropdownText: { fontSize: 14, color: colors.text, fontWeight: "500" },
   sheetActions: { flexDirection: "row", gap: 10, marginTop: 20 },
   secondaryBtn: {
     flex: 1,
     height: 48,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  secondaryBtnText: { fontSize: 15, fontWeight: "700", color: Colors.text },
+  secondaryBtnText: { fontSize: 15, fontWeight: "700", color: colors.text },
   disabledBtn: { opacity: 0.45 },
-  disabledBtnText: { color: Colors.textMuted },
+  disabledBtnText: { color: colors.textMuted },
   primaryBtn: {
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryBtnText: { fontSize: 15, fontWeight: "700", color: Colors.white },
+  primaryBtnText: { fontSize: 15, fontWeight: "700", color: colors.white },
   unitSheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -2477,20 +2483,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     marginBottom: 8,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   unitOptionActive: {
-    backgroundColor: "#E6F2F2",
-    borderColor: Colors.primary,
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
   },
-  unitOptionText: { fontSize: 15, fontWeight: "600", color: Colors.text },
-  unitOptionTextActive: { color: Colors.primary, fontWeight: "700" },
+  unitOptionText: { fontSize: 15, fontWeight: "600", color: colors.text },
+  unitOptionTextActive: { color: colors.primary, fontWeight: "700" },
   addMeasurementBtn: { paddingVertical: 12, alignItems: "center" },
-  addMeasurementText: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  addMeasurementText: { fontSize: 14, fontWeight: "700", color: colors.primary },
   detailSheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: "hidden",
@@ -2550,7 +2556,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 28,
     fontWeight: "800",
-    color: Colors.white,
+    color: colors.white,
   },
   detailUnitPill: {
     backgroundColor: "rgba(255,255,255,0.92)",
@@ -2561,43 +2567,43 @@ const styles = StyleSheet.create({
   detailUnitPillText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   detailBody: {
     paddingHorizontal: 20,
     paddingTop: 16,
   },
   detailBadges: { flexDirection: "row", gap: 8, marginBottom: 10 },
-  detailName: { fontSize: 24, fontWeight: "800", color: Colors.text, marginBottom: 14 },
+  detailName: { fontSize: 24, fontWeight: "800", color: colors.text, marginBottom: 14 },
   detailCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 14,
     marginBottom: 14,
   },
-  detailCardLabel: { fontSize: 13, fontWeight: "700", color: Colors.textMuted, marginBottom: 8 },
+  detailCardLabel: { fontSize: 13, fontWeight: "700", color: colors.textMuted, marginBottom: 8 },
   detailAmountRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  detailAmountText: { fontSize: 28, fontWeight: "800", color: Colors.text },
+  detailAmountText: { fontSize: 28, fontWeight: "800", color: colors.text },
   amountEditWrap: { flexDirection: "row", alignItems: "center", gap: 4 },
   detailAmountInput: {
     fontSize: 28,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
     minWidth: 40,
     padding: 0,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: colors.border,
   },
-  detailAmountUnit: { fontSize: 20, fontWeight: "700", color: Colors.textMuted },
+  detailAmountUnit: { fontSize: 20, fontWeight: "700", color: colors.textMuted },
   dashedDivider: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: colors.border,
     borderStyle: "dashed",
     marginVertical: 12,
   },
@@ -2619,19 +2625,19 @@ const styles = StyleSheet.create({
   detailInfoRow: { flexDirection: "row", gap: 10, marginTop: 4, marginBottom: 4 },
   detailInfoCard: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     padding: 12,
   },
-  detailInfoLabel: { fontSize: 12, fontWeight: "600", color: Colors.textMuted, marginBottom: 4 },
-  detailInfoValue: { fontSize: 14, fontWeight: "700", color: Colors.text },
+  detailInfoLabel: { fontSize: 12, fontWeight: "600", color: colors.textMuted, marginBottom: 4 },
+  detailInfoValue: { fontSize: 14, fontWeight: "700", color: colors.text },
   calendarCard: {
     marginTop: 14,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 16,
     padding: 12,
   },
@@ -2645,9 +2651,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2658,7 +2664,7 @@ const styles = StyleSheet.create({
   calendarMonthText: {
     fontSize: 16,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   calendarGrid: {
     flexDirection: "row",
@@ -2670,22 +2676,22 @@ const styles = StyleSheet.create({
     width: "31%",
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
   },
   calendarGridCellActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   calendarGridText: {
     fontSize: 14,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   calendarGridTextActive: {
-    color: Colors.white,
+    color: colors.white,
     fontWeight: "700",
   },
   calendarWeekRow: {
@@ -2698,7 +2704,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: colors.textMuted,
     paddingVertical: 6,
   },
   calendarDayCell: {
@@ -2710,18 +2716,18 @@ const styles = StyleSheet.create({
     margin: 2,
   },
   calendarDayCellActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   calendarDayText: {
     fontSize: 14,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   calendarDayTextMuted: {
     color: "#B8C7C8",
   },
   calendarDayTextActive: {
-    color: Colors.white,
+    color: colors.white,
     fontWeight: "700",
   },
   imageViewerOverlay: {
@@ -2731,7 +2737,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.5)",
   },
   imageViewerCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 20,
     padding: 16,
     gap: 12,
@@ -2748,3 +2754,4 @@ const styles = StyleSheet.create({
     backgroundColor: "#E8EFEF",
   },
 });
+}

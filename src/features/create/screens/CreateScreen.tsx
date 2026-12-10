@@ -18,7 +18,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
 import { persistImage } from "@/services/fileStorage";
@@ -132,6 +133,8 @@ function StepRowItem({
   onMoveUp: () => void;
   onMoveDown: () => void;
 }) {
+  const { colors } = useTheme();
+  const stepRowStyles = useMemo(() => createStepRowStyles(colors), [colors]);
   const translateX = useMemo(() => new Animated.Value(0), []);
   const dragY = useMemo(() => new Animated.Value(0), []);
   const [dragging, setDragging] = useState(false);
@@ -226,7 +229,7 @@ function StepRowItem({
             value={description}
             onChangeText={onChange}
             placeholder="Step description"
-            placeholderTextColor={Colors.textMuted}
+            placeholderTextColor={colors.textMuted}
             multiline
             style={[stepRowStyles.input, stepRowStyles.stepInput]}
           />
@@ -236,39 +239,44 @@ function StepRowItem({
   );
 }
 
-const stepRowStyles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 10, alignItems: "flex-start", backgroundColor: Colors.surface },
-  rowDragging: { opacity: 0.92 },
-  stepCount: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 6,
-  },
-  stepCountText: { color: Colors.white, fontSize: 13, fontWeight: "700" },
-  input: {
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: Colors.text,
-  },
-  stepInput: { flex: 1, minHeight: 46, textAlignVertical: "top" },
-});
+function createStepRowStyles(colors: AppColors) {
+  return StyleSheet.create({
+    row: { flexDirection: "row", gap: 10, alignItems: "flex-start", backgroundColor: colors.surface },
+    rowDragging: { opacity: 0.92 },
+    stepCount: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 6,
+    },
+    stepCountText: { color: colors.white, fontSize: 13, fontWeight: "700" },
+    input: {
+      backgroundColor: colors.white,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14,
+      color: colors.text,
+    },
+    stepInput: { flex: 1, minHeight: 46, textAlignVertical: "top" },
+  });
+}
 
 export default function CreateScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [dishName, setDishName] = useState("");
   const [coverImageUri, setCoverImageUri] = useState("");
   const [saving, setSaving] = useState(false);
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(["Ulam"]);
 
+  const [units, setUnits] = useState<string[]>(UNITS);
   useEffect(() => {
     (async () => {
       try {
@@ -315,7 +323,6 @@ export default function CreateScreen() {
   const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
   const [quantityAmount, setQuantityAmount] = useState("1");
   const [quantityUnit, setQuantityUnit] = useState("bunch");
-  const [units, setUnits] = useState<string[]>(UNITS);
   const [unitEditMode, setUnitEditMode] = useState(false);
   const [unitToDelete, setUnitToDelete] = useState<string | null>(null);
   const [measurementModalVisible, setMeasurementModalVisible] = useState(false);
@@ -686,7 +693,7 @@ export default function CreateScreen() {
               hitSlop={8}
               onPress={() => router.push("/settings")}
             >
-              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -701,11 +708,11 @@ export default function CreateScreen() {
           </Text>
           <View style={styles.photoActions}>
             <Pressable accessibilityRole="button" style={styles.photoButton} onPress={takeCoverPhoto}>
-              <Camera color={Colors.white} size={16} />
+              <Camera color={colors.white} size={16} />
               <Text style={styles.photoButtonText}>Take Photo</Text>
             </Pressable>
             <Pressable accessibilityRole="button" style={styles.photoButtonSecondary} onPress={pickCoverFromGallery}>
-              <ImageIcon color={Colors.primary} size={16} />
+              <ImageIcon color={colors.primary} size={16} />
               <Text style={styles.photoButtonSecondaryText}>Gallery</Text>
             </Pressable>
           </View>
@@ -719,7 +726,7 @@ export default function CreateScreen() {
             value={dishName}
             onChangeText={setDishName}
             placeholder="e.g. Chicken Adobo"
-            placeholderTextColor={Colors.textMuted}
+            placeholderTextColor={colors.textMuted}
             style={styles.input}
           />
         </View>
@@ -777,7 +784,7 @@ export default function CreateScreen() {
                         style={styles.categoryDeleteButton}
                         onPress={() => setCategoryToDelete(category)}
                       >
-                        <X color={Colors.white} size={10} strokeWidth={3} />
+                        <X color={colors.white} size={10} strokeWidth={3} />
                       </Pressable>
                     ) : null}
                   </Pressable>
@@ -802,7 +809,7 @@ export default function CreateScreen() {
             value={budget}
             onChangeText={setBudget}
             placeholder="₱0"
-            placeholderTextColor={Colors.textMuted}
+            placeholderTextColor={colors.textMuted}
             keyboardType="numeric"
             style={styles.input}
           />
@@ -815,7 +822,7 @@ export default function CreateScreen() {
               value={prepTime}
               onChangeText={setPrepTime}
               placeholder="(min)"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
               style={styles.input}
             />
@@ -826,7 +833,7 @@ export default function CreateScreen() {
               value={cookTime}
               onChangeText={setCookTime}
               placeholder="(min)"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
               style={styles.input}
             />
@@ -885,7 +892,7 @@ export default function CreateScreen() {
                       value={ingredient.name}
                       onChangeText={(value) => updateIngredient(ingredient.id, "name", value)}
                       placeholder="Ingredient name"
-                      placeholderTextColor={Colors.textMuted}
+                      placeholderTextColor={colors.textMuted}
                       style={[styles.input, styles.nameInput]}
                     />
                   </View>
@@ -922,7 +929,7 @@ export default function CreateScreen() {
         )}
 
         <Pressable accessibilityRole="button" style={[styles.saveButton, saving && { opacity: 0.7 }]} onPress={handleSaveUlam} disabled={saving}>
-          <UtensilsCrossed color={Colors.white} size={18} />
+          <UtensilsCrossed color={colors.white} size={18} />
           <Text style={styles.saveButtonText}>{saving ? "Saving..." : "Save Ulam"}</Text>
         </Pressable>
         </ScrollView>
@@ -940,7 +947,7 @@ export default function CreateScreen() {
               value={newCategoryName}
               onChangeText={setNewCategoryName}
               placeholder="Category name"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
               autoFocus
             />
@@ -992,7 +999,7 @@ export default function CreateScreen() {
                 style={styles.closeButton}
                 onPress={closeQuantityModal}
               >
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
 
@@ -1003,7 +1010,7 @@ export default function CreateScreen() {
                   onChangeText={setQuantityAmount}
                   style={styles.amountInput}
                   placeholder="1"
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   maxLength={5}
                 />
                 <Text style={styles.amountUnit}>{quantityUnit}</Text>
@@ -1014,14 +1021,14 @@ export default function CreateScreen() {
                   style={styles.counterButton}
                   onPress={() => adjustQuantity(-1)}
                 >
-                  <Minus color={Colors.primary} size={16} />
+                  <Minus color={colors.primary} size={16} />
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   style={styles.counterButton}
                   onPress={() => adjustQuantity(1)}
                 >
-                  <Plus color={Colors.primary} size={16} />
+                  <Plus color={colors.primary} size={16} />
                 </Pressable>
               </View>
             </View>
@@ -1092,7 +1099,7 @@ export default function CreateScreen() {
                           style={styles.categoryDeleteButton}
                           onPress={() => setUnitToDelete(unit)}
                         >
-                          <X color={Colors.white} size={10} strokeWidth={3} />
+                          <X color={colors.white} size={10} strokeWidth={3} />
                         </Pressable>
                       ) : null}
                     </Pressable>
@@ -1135,7 +1142,7 @@ export default function CreateScreen() {
               value={newMeasurementName}
               onChangeText={setNewMeasurementName}
               placeholder="Measurement name"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
               autoFocus
             />
@@ -1221,8 +1228,9 @@ export default function CreateScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.surface },
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
   topBar: {
@@ -1233,35 +1241,35 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   brand: { flexShrink: 1 },
-  logo: { fontSize: 32, fontWeight: "800", color: Colors.primary, letterSpacing: 1 },
-  tagline: { fontSize: 13, color: Colors.secondary, marginTop: 2, fontWeight: "500" },
+  logo: { fontSize: 32, fontWeight: "800", color: colors.primary, letterSpacing: 1 },
+  tagline: { fontSize: 13, color: colors.secondary, marginTop: 2, fontWeight: "500" },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   budgetPill: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
     alignItems: "flex-end",
   },
-  budgetLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: "500" },
-  budgetValue: { fontSize: 16, fontWeight: "700", color: Colors.tertiary, marginTop: 1 },
+  budgetLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "500" },
+  budgetValue: { fontSize: 16, fontWeight: "700", color: colors.tertiary, marginTop: 1 },
   menuButton: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  pageTitle: { fontSize: 28, fontWeight: "800", color: Colors.text, marginBottom: 16 },
+  pageTitle: { fontSize: 28, fontWeight: "800", color: colors.text, marginBottom: 16 },
   photoCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 18,
     padding: 20,
     alignItems: "center",
@@ -1272,7 +1280,7 @@ const styles = StyleSheet.create({
     height: 180,
     borderRadius: 12,
     marginBottom: 14,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
   },
   cameraIconWrap: {
     width: 56,
@@ -1283,10 +1291,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 12,
   },
-  photoTitle: { fontSize: 18, fontWeight: "700", color: Colors.text },
+  photoTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
   photoSubtitle: {
     fontSize: 13,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     textAlign: "center",
     marginTop: 6,
     marginBottom: 14,
@@ -1296,35 +1304,35 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  photoButtonText: { color: Colors.white, fontSize: 13, fontWeight: "700" },
+  photoButtonText: { color: colors.white, fontSize: 13, fontWeight: "700" },
   photoButtonSecondary: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  photoButtonSecondaryText: { color: Colors.primary, fontSize: 13, fontWeight: "700" },
+  photoButtonSecondaryText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
   field: { marginBottom: 16 },
-  label: { fontSize: 14, fontWeight: "700", color: Colors.text, marginBottom: 8 },
+  label: { fontSize: 14, fontWeight: "700", color: colors.text, marginBottom: 8 },
   input: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: Colors.text,
+    color: colors.text,
   },
   categoryHeader: {
     flexDirection: "row",
@@ -1333,21 +1341,21 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   categoryLabel: { marginBottom: 0 },
-  addCategoryText: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  addCategoryText: { fontSize: 14, fontWeight: "700", color: colors.primary },
   categoryRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   collapseText: {
     marginTop: 10,
     fontSize: 13,
     fontWeight: "600",
-    color: Colors.primary,
+    color: colors.primary,
   },
   categoryChip: {
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     position: "relative",
     overflow: "visible",
   },
@@ -1362,9 +1370,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  categoryChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  categoryChipText: { fontSize: 13, fontWeight: "600", color: Colors.text },
-  categoryChipTextActive: { color: Colors.white },
+  categoryChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  categoryChipText: { fontSize: 13, fontWeight: "600", color: colors.text },
+  categoryChipTextActive: { color: colors.white },
   timeRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
   timeField: { flex: 1 },
   tabRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
@@ -1372,15 +1380,15 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  tabButtonActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  tabText: { fontSize: 14, fontWeight: "700", color: Colors.text },
-  tabTextActive: { color: Colors.white },
+  tabButtonActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tabText: { fontSize: 14, fontWeight: "700", color: colors.text },
+  tabTextActive: { color: colors.white },
   section: { marginBottom: 20 },
   sectionHeader: {
     flexDirection: "row",
@@ -1388,24 +1396,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 10,
   },
-  sectionTitle: { fontSize: 16, fontWeight: "700", color: Colors.text },
-  addAction: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  sectionTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
+  addAction: { fontSize: 14, fontWeight: "700", color: colors.primary },
   emptyState: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderStyle: "dashed",
     borderRadius: 12,
     paddingVertical: 20,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
-  emptyStateText: { fontSize: 14, fontWeight: "600", color: Colors.textMuted },
+  emptyStateText: { fontSize: 14, fontWeight: "600", color: colors.textMuted },
   ingredientRow: {
     flexDirection: "row",
     gap: 10,
     marginBottom: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   rowNoMargin: { marginBottom: 0 },
   portionInput: { flex: 0.9 },
@@ -1413,21 +1421,21 @@ const styles = StyleSheet.create({
   saveButton: {
     height: 52,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-  saveButtonText: { color: Colors.white, fontSize: 16, fontWeight: "700" },
-  separator: { height: 1, backgroundColor: Colors.border, marginVertical: 18 },
+  saveButtonText: { color: colors.white, fontSize: 16, fontWeight: "700" },
+  separator: { height: 1, backgroundColor: colors.border, marginVertical: 18 },
   portionButton: {
     justifyContent: "center",
     backgroundColor: "#E6F2F2",
     borderColor: "#BFDCDD",
   },
-  portionButtonText: { fontSize: 14, color: Colors.primary, fontWeight: "700" },
-  portionPlaceholder: { color: Colors.primary, fontWeight: "600" },
+  portionButtonText: { fontSize: 14, color: colors.primary, fontWeight: "700" },
+  portionPlaceholder: { color: colors.primary, fontWeight: "600" },
   modalOverlay: {
     ...StyleSheet.absoluteFill,
     justifyContent: "center",
@@ -1444,33 +1452,33 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.4)",
   },
   modalCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 18,
     padding: 20,
     gap: 14,
   },
-  modalTitle: { fontSize: 20, fontWeight: "800", color: Colors.text },
+  modalTitle: { fontSize: 20, fontWeight: "800", color: colors.text },
   modalActions: { flexDirection: "row", gap: 10, marginTop: 4 },
   modalCancelButton: {
     flex: 1,
     height: 46,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  modalCancelText: { fontSize: 15, fontWeight: "700", color: Colors.text },
+  modalCancelText: { fontSize: 15, fontWeight: "700", color: colors.text },
   modalAddButton: {
     flex: 1,
     height: 46,
     borderRadius: 12,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  modalAddText: { fontSize: 15, fontWeight: "700", color: Colors.white },
-  confirmText: { fontSize: 14, color: Colors.textMuted, lineHeight: 20 },
+  modalAddText: { fontSize: 15, fontWeight: "700", color: colors.white },
+  confirmText: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   deleteConfirmButton: {
     flex: 1,
     height: 46,
@@ -1480,7 +1488,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   measurementSheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -1489,7 +1497,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   quantitySheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -1498,7 +1506,7 @@ const styles = StyleSheet.create({
     maxHeight: "88%",
   },
   dragHandleArea: { alignItems: "center", paddingVertical: 8, marginBottom: 4 },
-  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: Colors.border },
+  dragHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: colors.border },
   quantityHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1506,15 +1514,15 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   quantityHeaderText: { flex: 1 },
-  quantityDescription: { fontSize: 14, color: Colors.textMuted, marginTop: 4 },
-  quantityIngredientName: { fontWeight: "700", color: Colors.text },
+  quantityDescription: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
+  quantityIngredientName: { fontWeight: "700", color: colors.text },
   closeButton: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1522,9 +1530,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 14,
     marginBottom: 16,
@@ -1534,26 +1542,26 @@ const styles = StyleSheet.create({
     minWidth: 56,
     fontSize: 22,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
-  amountUnit: { fontSize: 16, fontWeight: "600", color: Colors.textMuted },
+  amountUnit: { fontSize: 16, fontWeight: "600", color: colors.textMuted },
   counter: { flexDirection: "row", gap: 8 },
   counterButton: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   sectionLabel: {
     fontSize: 13,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
     marginBottom: 10,
     marginTop: 4,
   },
@@ -1562,18 +1570,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     position: "relative",
     overflow: "visible",
   },
-  choiceChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  choiceChipText: { fontSize: 13, fontWeight: "600", color: Colors.text },
-  choiceChipTextActive: { color: Colors.white },
+  choiceChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  choiceChipText: { fontSize: 13, fontWeight: "600", color: colors.text },
+  choiceChipTextActive: { color: colors.white },
   unitHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
 });
+}

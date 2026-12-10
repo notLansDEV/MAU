@@ -1,4 +1,4 @@
-import { Colors } from "@/constants/colors";
+import { Colors, type AppColors } from "@/constants/colors";
 import type { StockCategory, StockStatus, StorageLocation } from "./types";
 
 export function getAmountStep(unit: string) {
@@ -66,9 +66,9 @@ export function getPremadeAmountOptions(unit: string) {
   }
 }
 
-export function statusStyle(status: StockStatus) {
-  if (status === "In Stock") return { bg: "#E6F2F2", border: "#BFDCDD", text: Colors.primary };
-  if (status === "Low") return { bg: "#FFF7ED", border: "#F0DEC8", text: Colors.secondary };
+export function statusStyle(status: StockStatus, colors: AppColors = Colors) {
+  if (status === "In Stock") return { bg: "#E6F2F2", border: "#BFDCDD", text: colors.primary };
+  if (status === "Low") return { bg: "#FFF7ED", border: "#F0DEC8", text: colors.secondary };
   return { bg: "#FEE2E2", border: "#FECACA", text: "#DC2626" };
 }
 

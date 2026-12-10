@@ -1,14 +1,17 @@
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { initDatabase } from "@/db";
 import { seedDatabase } from "@/db/seed/seedDatabase";
+import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function RootLayout() {
+function RootNavigator() {
+  const { colorScheme, colors } = useTheme();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -26,15 +29,32 @@ export default function RootLayout() {
   }, []);
 
   if (!ready) {
-    return <View style={{ flex: 1, backgroundColor: "#FBF6EE" }} />;
+    return <View style={{ flex: 1, backgroundColor: colors.surface }} />;
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="dish/[id]" />
-      <Stack.Screen name="budget-history" />
-      <Stack.Screen name="health-allergies" />
-    </Stack>
+    <>
+      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="dish/[id]" />
+        <Stack.Screen name="budget-history" />
+        <Stack.Screen name="health-allergies" />
+        <Stack.Screen name="settings" />
+      </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <RootNavigator />
+    </ThemeProvider>
   );
 }

@@ -17,7 +17,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { listDishes } from "@/db/repo";
@@ -27,6 +28,8 @@ import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 // Dish data is shared from @/data/dishes
 
 export default function DiscoverScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
   const allDishes = useMemo(() => [...dbDishes, ...DISHES], [dbDishes]);
   const [query, setQuery] = useState("");
@@ -153,18 +156,18 @@ export default function DiscoverScreen() {
               hitSlop={8}
               onPress={() => router.push("/settings")}
             >
-              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
 
         <View style={styles.searchBar}>
-          <Search color={Colors.textMuted} size={20} />
+          <Search color={colors.textMuted} size={20} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search dishes, ingredients, or cravings"
-            placeholderTextColor={Colors.textMuted}
+            placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
           />
@@ -185,7 +188,7 @@ export default function DiscoverScreen() {
             style={styles.diceButton}
             onPress={openRandomizer}
           >
-            <Dices color={Colors.white} size={28} strokeWidth={2.2} />
+            <Dices color={colors.white} size={28} strokeWidth={2.2} />
           </Pressable>
         </View>
 
@@ -246,8 +249,8 @@ export default function DiscoverScreen() {
                   <Package
                     color={
                       dish.pantryHave === dish.pantryTotal
-                        ? Colors.primary
-                        : Colors.secondary
+                        ? colors.primary
+                        : colors.secondary
                     }
                     size={14}
                   />
@@ -270,11 +273,11 @@ export default function DiscoverScreen() {
                 <Text style={styles.cardDescription}>{dish.description}</Text>
                 <View style={styles.metaRow}>
                   <View style={styles.metaItem}>
-                    <Clock color={Colors.secondary} size={15} />
+                    <Clock color={colors.secondary} size={15} />
                     <Text style={styles.metaText}>{dish.minutes} min</Text>
                   </View>
                   <View style={styles.metaItem}>
-                    <Users color={Colors.secondary} size={15} />
+                    <Users color={colors.secondary} size={15} />
                     <Text style={styles.metaText}>{dish.servings} servings</Text>
                   </View>
                   <View style={styles.metaBadge}>
@@ -299,7 +302,7 @@ export default function DiscoverScreen() {
               <View style={styles.modalTopBar}>
                 <View style={styles.modalHeading}>
                   <View style={styles.modalTitleRow}>
-                    <Dices color={Colors.primary} size={20} />
+                    <Dices color={colors.primary} size={20} />
                     <Text style={styles.modalTitle}>Mau&apos;s pick</Text>
                   </View>
                   <Text style={styles.modalSubtitle}>
@@ -313,7 +316,7 @@ export default function DiscoverScreen() {
                   style={styles.modalCloseButton}
                   hitSlop={8}
                 >
-                  <X color={Colors.text} size={22} />
+                  <X color={colors.text} size={22} />
                 </Pressable>
               </View>
 
@@ -330,7 +333,7 @@ export default function DiscoverScreen() {
                         transform: [{ rotate: spinRotate }],
                       }}
                     >
-                      <Dices color={Colors.white} size={56} strokeWidth={2.2} />
+                      <Dices color={colors.white} size={56} strokeWidth={2.2} />
                     </Animated.View>
                   </View>
                 ) : null}
@@ -344,13 +347,13 @@ export default function DiscoverScreen() {
 
                 <View style={styles.modalMetaRow}>
                   <View style={styles.metaItem}>
-                    <Clock color={Colors.secondary} size={15} />
+                    <Clock color={colors.secondary} size={15} />
                     <Text style={styles.metaText}>
                       {randomPick.minutes} min to cook
                     </Text>
                   </View>
                   <View style={styles.metaItem}>
-                    <Users color={Colors.secondary} size={15} />
+                    <Users color={colors.secondary} size={15} />
                     <Text style={styles.metaText}>{randomPick.servings} servings</Text>
                   </View>
                   <View style={styles.modalCategoryBadge}>
@@ -367,7 +370,7 @@ export default function DiscoverScreen() {
                     onPress={spinAgain}
                     disabled={isSpinning}
                   >
-                    <Dices color={Colors.primary} size={18} />
+                    <Dices color={colors.primary} size={18} />
                     <Text style={styles.spinAgainText}>
                       {isSpinning ? "Spinning..." : "Spin again"}
                     </Text>
@@ -404,10 +407,11 @@ export default function DiscoverScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   scroll: {
     flex: 1,
@@ -430,12 +434,12 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 32,
     fontWeight: "800",
-    color: Colors.primary,
+    color: colors.primary,
     letterSpacing: 1,
   },
   tagline: {
     fontSize: 13,
-    color: Colors.secondary,
+    color: colors.secondary,
     marginTop: 2,
     fontWeight: "500",
   },
@@ -445,9 +449,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   budgetPill: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
@@ -455,22 +459,22 @@ const styles = StyleSheet.create({
   },
   budgetLabel: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: "500",
   },
   budgetValue: {
     fontSize: 16,
     fontWeight: "700",
-    color: Colors.tertiary,
+    color: colors.tertiary,
     marginTop: 1,
   },
   menuButton: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -478,9 +482,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 52,
@@ -488,12 +492,12 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: Colors.text,
+    color: colors.text,
     paddingVertical: 0,
   },
   randomCard: {
     marginTop: 16,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 20,
     padding: 18,
     flexDirection: "row",
@@ -511,7 +515,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   randomTitle: {
-    color: Colors.white,
+    color: colors.white,
     fontSize: 24,
     fontWeight: "800",
     marginTop: 4,
@@ -523,7 +527,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   randomPick: {
-    color: Colors.white,
+    color: colors.white,
     fontSize: 13,
     fontWeight: "700",
     marginTop: 12,
@@ -532,7 +536,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: Colors.secondary,
+    backgroundColor: colors.secondary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -544,21 +548,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   categoryChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   categoryChipText: {
     fontSize: 13,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   categoryChipTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -569,21 +573,21 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 22,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   sectionCount: {
     fontSize: 13,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: "500",
   },
   cards: {
     gap: 14,
   },
   card: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     overflow: "hidden",
   },
   imageWrap: {
@@ -607,17 +611,17 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 18,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   cardPrice: {
     fontSize: 16,
     fontWeight: "800",
-    color: Colors.tertiary,
+    color: colors.tertiary,
   },
   cardDescription: {
     fontSize: 14,
     lineHeight: 20,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 6,
   },
   metaRow: {
@@ -634,7 +638,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 13,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: "500",
   },
   pantryBadge: {
@@ -644,30 +648,30 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FFF7ED",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#F0DEC8",
+    borderColor: colors.secondary,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
   pantryBadgeComplete: {
-    backgroundColor: "#E6F2F2",
-    borderColor: "#BFDCDD",
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
   },
   pantryBadgeText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.secondary,
+    color: colors.secondary,
   },
   pantryBadgeTextComplete: {
-    color: Colors.primary,
+    color: colors.primary,
   },
   metaBadge: {
     marginLeft: "auto",
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -675,7 +679,7 @@ const styles = StyleSheet.create({
   metaBadgeText: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.primary,
+    color: colors.primary,
   },
   modalOverlay: {
     ...StyleSheet.absoluteFill,
@@ -688,7 +692,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.45)",
   },
   modalCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 24,
     overflow: "hidden",
     maxWidth: 520,
@@ -716,20 +720,20 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   modalSubtitle: {
     fontSize: 13,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 4,
   },
   modalCloseButton: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -760,12 +764,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 24,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   modalDishPrice: {
     fontSize: 22,
     fontWeight: "800",
-    color: Colors.tertiary,
+    color: colors.tertiary,
   },
   modalMetaRow: {
     flexDirection: "row",
@@ -775,9 +779,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   modalCategoryBadge: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -800,13 +804,13 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.primary,
-    backgroundColor: Colors.white,
+    borderColor: colors.primary,
+    backgroundColor: colors.white,
   },
   spinAgainText: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   cookTodayButton: {
     flex: 1,
@@ -814,12 +818,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
   },
   cookTodayText: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
   viewRecipeButton: {
     paddingVertical: 8,
@@ -829,9 +833,10 @@ const styles = StyleSheet.create({
   viewRecipeText: {
     fontSize: 14,
     fontWeight: "600",
-    color: Colors.secondary,
+    color: colors.secondary,
   },
   buttonDisabled: {
     opacity: 0.6,
   },
 });
+}

@@ -27,7 +27,8 @@ import { useFocusEffect } from "expo-router";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { router } from "expo-router";
 
-import { Colors } from "@/constants/colors";
+import { type AppColors } from "@/constants/colors";
+import { useTheme } from "@/theme/ThemeProvider";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
 import { listDishes, listPlannedMeals, upsertPlannedMeal } from "@/db/repo";
 import { mapDishRowToDish } from "@/data/dishMapper";
@@ -182,6 +183,8 @@ function mealMeta(meal: PlannedMeal) {
 }
 
 export default function PlanScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedDayKey, setSelectedDayKey] = useState("mon");
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
   const allDishes = useMemo(() => [...dbDishes, ...DISHES], [dbDishes]);
@@ -410,7 +413,7 @@ export default function PlanScreen() {
               hitSlop={8}
               onPress={() => router.push("/settings")}
             >
-              <Settings color={Colors.primary} size={28} strokeWidth={2.2} />
+              <Settings color={colors.primary} size={28} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -423,7 +426,7 @@ export default function PlanScreen() {
               <Text style={styles.weekCostLabel}>Total planned cost for whole week</Text>
             </View>
             <Pressable accessibilityRole="button" style={styles.palengkeButton}>
-              <ShoppingBasket color={Colors.white} size={18} />
+              <ShoppingBasket color={colors.white} size={18} />
               <Text style={styles.palengkeButtonText}>Palengke List</Text>
             </Pressable>
           </View>
@@ -481,7 +484,7 @@ export default function PlanScreen() {
                 <View style={styles.mealRow}>
                   {meal.empty ? (
                     <View style={styles.emptyThumb}>
-                      <Plus color={Colors.textMuted} size={20} />
+                      <Plus color={colors.textMuted} size={20} />
                     </View>
                   ) : (
                     <Image
@@ -507,9 +510,9 @@ export default function PlanScreen() {
                     onPress={() => openSwapModal(meal)}
                   >
                     {meal.empty ? (
-                      <Plus color={Colors.primary} size={20} />
+                      <Plus color={colors.primary} size={20} />
                     ) : (
-                      <ArrowLeftRight color={Colors.primary} size={20} />
+                      <ArrowLeftRight color={colors.primary} size={20} />
                     )}
                   </Pressable>
                 </View>
@@ -547,17 +550,17 @@ export default function PlanScreen() {
                 style={styles.closeButton}
                 onPress={closeSwapModal}
               >
-                <X color={Colors.text} size={20} />
+                <X color={colors.text} size={20} />
               </Pressable>
             </View>
 
             <View style={styles.swapSearchBar}>
-              <Search color={Colors.textMuted} size={18} />
+              <Search color={colors.textMuted} size={18} />
               <TextInput
                 value={swapSearch}
                 onChangeText={setSwapSearch}
                 placeholder="Search dishes"
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 style={styles.swapSearchInput}
               />
             </View>
@@ -612,7 +615,7 @@ export default function PlanScreen() {
                       </Text>
                     </View>
                     <View style={[styles.radio, selected && styles.radioSelected]}>
-                      {selected ? <Check color={Colors.white} size={14} strokeWidth={3} /> : null}
+                      {selected ? <Check color={colors.white} size={14} strokeWidth={3} /> : null}
                     </View>
                   </Pressable>
                 );
@@ -629,7 +632,7 @@ export default function PlanScreen() {
                   setSelectedSwapDishId(random.id);
                 }}
               >
-                <Dices color={Colors.primary} size={18} />
+                <Dices color={colors.primary} size={18} />
                 <Text style={styles.spinSecondaryText}>Spin</Text>
               </Pressable>
               <Pressable
@@ -647,10 +650,11 @@ export default function PlanScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: AppColors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
   },
   content: {
     flex: 1,
@@ -671,12 +675,12 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 32,
     fontWeight: "800",
-    color: Colors.primary,
+    color: colors.primary,
     letterSpacing: 1,
   },
   tagline: {
     fontSize: 13,
-    color: Colors.secondary,
+    color: colors.secondary,
     marginTop: 2,
     fontWeight: "500",
   },
@@ -686,9 +690,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   budgetPill: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
@@ -696,27 +700,27 @@ const styles = StyleSheet.create({
   },
   budgetLabel: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     fontWeight: "500",
   },
   budgetValue: {
     fontSize: 16,
     fontWeight: "700",
-    color: Colors.tertiary,
+    color: colors.tertiary,
     marginTop: 1,
   },
   menuButton: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   topCard: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 16,
     padding: 14,
   },
@@ -734,7 +738,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   weekCost: {
-    color: Colors.white,
+    color: colors.white,
     fontSize: 24,
     fontWeight: "800",
     marginTop: 2,
@@ -749,13 +753,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.secondary,
+    backgroundColor: colors.secondary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
   },
   palengkeButtonText: {
-    color: Colors.white,
+    color: colors.white,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -773,27 +777,27 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
   },
   dayButtonActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   dayButtonShort: {
     fontSize: 13,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   dayButtonDate: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
   },
   dayButtonTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   dayHeader: {
     flexDirection: "row",
@@ -804,13 +808,13 @@ const styles = StyleSheet.create({
   dayLabel: {
     fontSize: 22,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
     flex: 1,
   },
   dayBudget: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.tertiary,
+    color: colors.tertiary,
   },
   mealSections: {
     flex: 1,
@@ -823,7 +827,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: Colors.secondary,
+    color: colors.secondary,
     textTransform: "uppercase",
     letterSpacing: 0.8,
   },
@@ -834,10 +838,10 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   thumbnail: {
     width: 52,
@@ -849,9 +853,9 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 12,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -862,20 +866,20 @@ const styles = StyleSheet.create({
   mealTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   mealMeta: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
   },
   trailingButton: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -889,7 +893,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.4)",
   },
   swapSheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -906,7 +910,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 999,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
   },
   swapHeader: {
     flexDirection: "row",
@@ -920,16 +924,16 @@ const styles = StyleSheet.create({
   swapTitle: {
     fontSize: 24,
     fontWeight: "800",
-    color: Colors.text,
+    color: colors.text,
   },
   swapSubtitle: {
     fontSize: 14,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 4,
   },
   swapReplacing: {
     fontSize: 13,
-    color: Colors.secondary,
+    color: colors.secondary,
     fontWeight: "600",
     marginTop: 4,
   },
@@ -937,9 +941,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -947,9 +951,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 46,
@@ -957,7 +961,7 @@ const styles = StyleSheet.create({
   swapSearchInput: {
     flex: 1,
     fontSize: 14,
-    color: Colors.text,
+    color: colors.text,
     paddingVertical: 0,
   },
   swapCategoryRow: {
@@ -968,21 +972,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   swapCategoryChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   swapCategoryText: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.text,
+    color: colors.text,
   },
   swapCategoryTextActive: {
-    color: Colors.white,
+    color: colors.white,
   },
   swapList: {
     maxHeight: 320,
@@ -993,10 +997,10 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: colors.border,
   },
   swapOptionSelected: {
-    backgroundColor: "#F3F9F9",
+    backgroundColor: colors.surface,
     marginHorizontal: -8,
     paddingHorizontal: 8,
     borderRadius: 12,
@@ -1005,7 +1009,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 12,
-    backgroundColor: "#E8EFEF",
+    backgroundColor: colors.border,
   },
   swapOptionContent: {
     flex: 1,
@@ -1013,17 +1017,17 @@ const styles = StyleSheet.create({
   swapOptionTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: colors.text,
   },
   swapOptionMeta: {
     fontSize: 13,
-    color: Colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
   },
   swapOptionStock: {
     fontSize: 12,
     fontWeight: "600",
-    color: Colors.primary,
+    color: colors.primary,
     marginTop: 2,
   },
   radio: {
@@ -1031,13 +1035,13 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   radioSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   swapActions: {
     flexDirection: "row",
@@ -1049,8 +1053,8 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.primary,
-    backgroundColor: Colors.white,
+    borderColor: colors.primary,
+    backgroundColor: colors.white,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1059,19 +1063,20 @@ const styles = StyleSheet.create({
   spinSecondaryText: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.primary,
+    color: colors.primary,
   },
   swapPrimaryButton: {
     flex: 1.4,
     height: 48,
     borderRadius: 14,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   swapPrimaryText: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.white,
+    color: colors.white,
   },
 });
+}
