@@ -40,6 +40,11 @@ export async function deleteDish(id: string) {
   await db.delete(dishes).where(eq(dishes.id, id));
 }
 
+export async function replaceDishes(rows: NewDishRow[]) {
+  await db.delete(dishes);
+  if (rows.length) await db.insert(dishes).values(rows);
+}
+
 export async function listPlannedMeals() {
   return db.select().from(plannedMeals).orderBy(desc(plannedMeals.createdAt));
 }
@@ -121,6 +126,11 @@ export async function deleteBudgetEntry(id: string) {
   await db.delete(budgetChanges).where(eq(budgetChanges.entryId, id));
 }
 
+export async function replaceBudgetEntries(rows: NewBudgetEntryRow[]) {
+  await db.delete(budgetEntries);
+  if (rows.length) await db.insert(budgetEntries).values(rows);
+}
+
 export async function listBudgetChanges() {
   return db.select().from(budgetChanges).orderBy(desc(budgetChanges.createdAt));
 }
@@ -135,6 +145,11 @@ export async function listCustomCategories() {
 
 export async function createCustomCategory(row: NewCustomCategoryRow) {
   await db.insert(customCategories).values(row);
+}
+
+export async function replaceCustomCategories(rows: NewCustomCategoryRow[]) {
+  await db.delete(customCategories);
+  if (rows.length) await db.insert(customCategories).values(rows);
 }
 
 export async function getSetting(key: string) {

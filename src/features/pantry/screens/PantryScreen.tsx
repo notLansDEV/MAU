@@ -36,7 +36,8 @@ import Svg, { Path } from "react-native-svg";
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { toast } from "sonner-native";
-import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { getSetting, DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
+import { getDaysUntilExpiry } from "@/features/pantry/pantryActions";
 import { entriesStore } from "@/features/budget/entriesStore";
 
 import { SwipeToDelete } from "@/components/SwipeToDelete";
@@ -73,16 +74,30 @@ export default function PantryScreen() {
   const hydratedRef = useRef(false);
   const skipNextStockPersist = useRef(true);
   const skipNextPalengkePersist = useRef(true);
+  const expiryAlertShownRef = useRef(false);
 
   const loadPantry = useCallback(async () => {
     try {
-      const [stockRows, palengkeRows] = await Promise.all([listStockItems(), listPalengkeItems()]);
-      skipNextStockPersist.current = true;
-      setStockItems(stockRows.map((r) => ({
+      const [stockRows, palengkeRows, settings] = await Promise.all([listStockItems(), listPalengkeItems(), loadSettings()]);
+      const mappedStock = stockRows.map((r) => ({
         id: r.id, name: r.name, status: r.status as any, count: r.count, unit: r.unit,
         category: r.category as any, location: r.location as any, expiry: r.expiry,
         image: r.imageUri, amount: r.amount, amountUnit: r.amountUnit, plannedDish: r.plannedDish,
-      })));
+      }));
+      skipNextStockPersist.current = true;
+      setStockItems(mappedStock);
+
+      if (settings.expiryAlerts && !expiryAlertShownRef.current) {
+        const soon = mappedStock
+          .map((s) => ({ name: s.name, days: getDaysUntilExpiry(s.expiry) }))
+          .filter((s) => s.days !== null && s.days <= 2 && s.days >= 0);
+        if (soon.length > 0) {
+          expiryAlertShownRef.current = true;
+          const names = soon.slice(0, 2).map((s) => s.name).join(", ");
+          const more = soon.length > 2 ? ` +${soon.length - 2} more` : "";
+          toast.warning(`Expiring soon: ${names}${more}`);
+        }
+      }
 
       skipNextPalengkePersist.current = true;
       setPalengkeItems(palengkeRows.map((r) => ({
@@ -99,9 +114,7 @@ export default function PantryScreen() {
   useEffect(() => {
     if (!hydratedRef.current) return;
     if (skipNextStockPersist.current) { skipNextStockPersist.current = false; return; }
-    const now = new Date;
-    if (!hydratedRef.current) return;
-    if (skipNextStockPersist.current) { skipNextStockPersist.current = false; return; }
+    const now = new Date();
     replaceStockItems(stockItems.map((s) => ({
       id: s.id, name: s.name, status: s.status, count: s.count, unit: s.unit, category: s.category,
       location: s.location, expiry: s.expiry, imageUri: s.image, amount: s.amount, amountUnit: s.amountUnit,

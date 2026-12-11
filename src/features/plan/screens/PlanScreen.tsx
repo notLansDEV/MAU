@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import {
   ArrowLeftRight,
   Check,
+  CheckCircle2,
   Dices,
   Menu,
   Plus,
@@ -27,6 +28,7 @@ import { useFocusEffect } from "expo-router";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { router } from "expo-router";
 import { toast } from "sonner-native";
+import { deductPantryForIngredients, syncMissingIngredientsToPalengke } from "@/features/pantry/pantryActions";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -357,7 +359,12 @@ export default function PlanScreen() {
         createdAt: now,
         updatedAt: now,
       });
-      toast.success(`Swapped ${swapMeal.meal} to ${chosen.title}`);
+      const sync = await syncMissingIngredientsToPalengke(chosen.ingredients ?? [], chosen.title);
+      if (sync.added > 0) {
+        toast.success(`Swapped ${swapMeal.meal} to ${chosen.title} (+${sync.added} missing to Palengke)`);
+      } else {
+        toast.success(`Swapped ${swapMeal.meal} to ${chosen.title}`);
+      }
     } catch (e) {
       console.warn("Failed to save planned meal", e);
       toast.error("Could not save swapped dish");
@@ -379,6 +386,30 @@ export default function PlanScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
+  };
+
+  const markMealCooked = async (meal: PlannedMeal) => {
+    if (meal.empty || !meal.title) return;
+    const dish = allDishes.find((d) => d.title.toLowerCase() === meal.title.toLowerCase());
+    if (!dish) {
+      toast.error("Dish details not found for pantry deduction");
+      return;
+    }
+    try {
+      const result = await deductPantryForIngredients(dish.ingredients ?? []);
+      if (result.skipped === "disabled") {
+        toast.info("Auto-deduct is off in Settings");
+        return;
+      }
+      if (result.deducted > 0) {
+        toast.success(`Cooked! Deducted ${result.deducted} pantry item${result.deducted === 1 ? "" : "s"}`);
+      } else {
+        toast.info("Cooked! No matching pantry items to deduct");
+      }
+    } catch (e) {
+      console.warn("Failed to deduct pantry", e);
+      toast.error("Could not update pantry");
+    }
   };
 
   const closeSwapModal = () => {
@@ -552,6 +583,16 @@ export default function PlanScreen() {
                     </Text>
                   </View>
 
+                  {!meal.empty ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mark ${meal.title} as cooked`}
+                      style={styles.trailingButton}
+                      onPress={() => void markMealCooked(meal)}
+                    >
+                      <CheckCircle2 color={colors.primary} size={20} />
+                    </Pressable>
+                  ) : null}
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={meal.empty ? `Pick ${meal.meal}` : `Swap ${meal.title}`}

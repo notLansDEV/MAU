@@ -48,7 +48,20 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppColors } from "@/constants/colors";
-import { replacePalengkeItems, replacePlannedMeals, replaceStockItems } from "@/db/repo";
+import {
+  listBudgetEntries,
+  listCustomCategories,
+  listDishes,
+  listPalengkeItems,
+  listPlannedMeals,
+  listStockItems,
+  replaceBudgetEntries,
+  replaceCustomCategories,
+  replaceDishes,
+  replacePalengkeItems,
+  replacePlannedMeals,
+  replaceStockItems,
+} from "@/db/repo";
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -430,17 +443,38 @@ export default function SettingsScreen() {
     });
   };
 
+  const toDate = (value: any) => {
+    const d = value ? new Date(value) : new Date();
+    return Number.isNaN(d.getTime()) ? new Date() : d;
+  };
+
   const handleBackup = async () => {
     if (backupBusy) return;
     setBackupBusy(true);
     try {
       const now = new Date();
+      const [dishesRows, stockRows, palengkeRows, budgetRows, plannedRows, customCategoryRows] = await Promise.all([
+        listDishes(),
+        listStockItems(),
+        listPalengkeItems(),
+        listBudgetEntries(),
+        listPlannedMeals(),
+        listCustomCategories(),
+      ]);
       const payload = {
         app: "MAU",
         version: Constants.expoConfig?.version ?? "1.0.0",
         createdAt: now.toISOString(),
         includeCoverPhotos: settings.includeCoverPhotos,
         settings,
+        data: {
+          dishes: dishesRows,
+          stockItems: stockRows,
+          palengkeItems: palengkeRows,
+          budgetEntries: budgetRows,
+          plannedMeals: plannedRows,
+          customCategories: customCategoryRows,
+        },
       };
       const json = JSON.stringify(payload);
       const directory = FileSystem.documentDirectory;
@@ -450,9 +484,7 @@ export default function SettingsScreen() {
           json,
         );
       }
-      const photoMb = settings.includeCoverPhotos ? 18 : 0;
-      const sizeMb =
-        Math.max(0.1, Math.round((json.length / (1024 * 1024) + photoMb) * 10) / 10);
+      const sizeMb = Math.max(0.1, Math.round((json.length / (1024 * 1024)) * 10) / 10);
       const next: AppSettings = {
         ...settings,
         lastBackupAt: now.toISOString(),
@@ -460,7 +492,7 @@ export default function SettingsScreen() {
       };
       setSettings(next);
       await saveSettings(next);
-      toast.success(`Backup complete (${sizeMb.toFixed(1)} MB)`);
+      toast.success(`Backup saved locally (${sizeMb.toFixed(1)} MB)`);
     } catch {
       toast.error("Backup failed");
     } finally {
@@ -479,13 +511,35 @@ export default function SettingsScreen() {
         return;
       }
       const raw = await FileSystem.readAsStringAsync(path);
-      const parsed = JSON.parse(raw) as { settings?: Partial<AppSettings> };
+      const parsed = JSON.parse(raw) as { settings?: Partial<AppSettings>; data?: any };
       if (!parsed.settings) throw new Error("Invalid bundle");
       const restored = { ...DEFAULT_SETTINGS, ...parsed.settings };
       setSettings(restored);
+      await saveSettings(restored);
       setThemeMode(restored.themeMode);
       setAutoRotate(restored.autoRotate);
-      toast.success("Settings restored");
+
+      const data = parsed.data ?? {};
+      if (Array.isArray(data.dishes)) {
+        await replaceDishes(data.dishes.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
+      }
+      if (Array.isArray(data.stockItems)) {
+        await replaceStockItems(data.stockItems.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
+      }
+      if (Array.isArray(data.palengkeItems)) {
+        await replacePalengkeItems(data.palengkeItems.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
+      }
+      if (Array.isArray(data.budgetEntries)) {
+        await replaceBudgetEntries(data.budgetEntries.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })));
+      }
+      if (Array.isArray(data.plannedMeals)) {
+        await replacePlannedMeals(data.plannedMeals.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
+      }
+      if (Array.isArray(data.customCategories)) {
+        await replaceCustomCategories(data.customCategories.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })));
+      }
+
+      toast.success("Backup restored from local storage");
     } catch {
       toast.error("Restore failed");
     }
@@ -493,8 +547,8 @@ export default function SettingsScreen() {
 
   const handleRestore = () => {
     setConfirm({
-      title: "Restore Local Bundle",
-      message: "Restore your kusina settings from the last local backup?",
+      title: "Restore Local Backup",
+      message: "Restore settings and app data from the last local backup file?",
       confirmLabel: "Restore",
       onConfirm: () => { setConfirm(null); void restoreSettings(); },
     });

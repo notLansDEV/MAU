@@ -95,6 +95,7 @@ export default function BudgetScreen() {
   const [customAddCategories, setCustomAddCategories] = useState<{ id: string; label: string; icon: typeof Wallet; color: string; emoji?: string }[]>([]);
   const [customMinusCategories, setCustomMinusCategories] = useState<{ id: string; label: string; icon: typeof Wallet; color: string; emoji?: string }[]>([]);
   const [plannedWeekDishes, setPlannedWeekDishes] = useState<{ id: string; name: string; cost: number; image: string; day: string; servings: number }[]>([]);
+  const budgetAlertShownRef = useRef(false);
 
   const loadCustomCategories = useCallback(async () => {
     try {
@@ -497,6 +498,24 @@ export default function BudgetScreen() {
   const totalSpent = useMemo(() => expenseEntriesTotal + dishesTotal, [expenseEntriesTotal, dishesTotal]);
   const remaining = Math.max(0, budget - totalSpent);
   const progress = budget > 0 ? Math.min(totalSpent / budget, 1) : 0;
+
+  useEffect(() => {
+    const check = async () => {
+      try {
+        const raw = await getSetting("app.settings");
+        const enabled = raw ? (JSON.parse(raw).budgetAlert ?? true) : true;
+        if (!enabled) return;
+        if (budget > 0 && totalSpent >= budget * 0.8 && !budgetAlertShownRef.current) {
+          budgetAlertShownRef.current = true;
+          toast.warning(`Budget alert: you\'ve used 80% of your weekly budget`);
+        }
+        if (budget > 0 && totalSpent < budget * 0.8) {
+          budgetAlertShownRef.current = false;
+        }
+      } catch {}
+    };
+    void check();
+  }, [totalSpent, budget]);
   const [displayAddedTotal, setDisplayAddedTotal] = useState(0);
   const addedAnimFromRef = useRef(0);
   const addedAnimFrameRef = useRef<number | null>(null);
