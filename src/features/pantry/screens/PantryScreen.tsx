@@ -30,8 +30,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
-import { router } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 
 import { type AppColors } from "@/constants/colors";
@@ -61,7 +60,13 @@ export default function PantryScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const [activeView, setActiveView] = useState<"stock" | "palengke">("stock");
+
+  useEffect(() => {
+    if (view === "palengke") setActiveView("palengke");
+    if (view === "stock") setActiveView("stock");
+  }, [view]);
   const [stockCategory, setStockCategory] = useState<StockCategory>("All");
   const [stockItems, setStockItems] = useState(INITIAL_STOCK);
   const [palengkeItems, setPalengkeItems] = useState(INITIAL_PALENGKE);
@@ -72,34 +77,17 @@ export default function PantryScreen() {
   const loadPantry = useCallback(async () => {
     try {
       const [stockRows, palengkeRows] = await Promise.all([listStockItems(), listPalengkeItems()]);
-      if (stockRows.length > 0) {
-        skipNextStockPersist.current = true;
-        setStockItems(stockRows.map((r) => ({
-          id: r.id, name: r.name, status: r.status as any, count: r.count, unit: r.unit,
-          category: r.category as any, location: r.location as any, expiry: r.expiry,
-          image: r.imageUri, amount: r.amount, amountUnit: r.amountUnit, plannedDish: r.plannedDish,
-        })));
-      } else {
-        const now = new Date();
-        await replaceStockItems(INITIAL_STOCK.map((s) => ({
-          id: s.id, name: s.name, status: s.status, count: s.count, unit: s.unit, category: s.category,
-          location: s.location, expiry: s.expiry, imageUri: s.image, amount: s.amount, amountUnit: s.amountUnit,
-          plannedDish: s.plannedDish, createdAt: now, updatedAt: now,
-        })));
-      }
+      skipNextStockPersist.current = true;
+      setStockItems(stockRows.map((r) => ({
+        id: r.id, name: r.name, status: r.status as any, count: r.count, unit: r.unit,
+        category: r.category as any, location: r.location as any, expiry: r.expiry,
+        image: r.imageUri, amount: r.amount, amountUnit: r.amountUnit, plannedDish: r.plannedDish,
+      })));
 
-      if (palengkeRows.length > 0) {
-        skipNextPalengkePersist.current = true;
-        setPalengkeItems(palengkeRows.map((r) => ({
-          id: r.id, name: r.name, price: r.price, unit: r.unit, quantity: r.quantity, marketSection: r.marketSection, forDish: r.forDish, bought: r.bought,
-        })));
-      } else {
-        const now = new Date();
-        await replacePalengkeItems(INITIAL_PALENGKE.map((p) => ({
-          id: p.id, name: p.name, price: p.price, unit: p.unit, quantity: p.quantity, marketSection: p.marketSection,
-          forDish: p.forDish, bought: p.bought, createdAt: now, updatedAt: now,
-        })));
-      }
+      skipNextPalengkePersist.current = true;
+      setPalengkeItems(palengkeRows.map((r) => ({
+        id: r.id, name: r.name, price: r.price, unit: r.unit, quantity: r.quantity, marketSection: r.marketSection, forDish: r.forDish, bought: r.bought,
+      })));
       hydratedRef.current = true;
     } catch (e) {
       console.warn("Failed to load pantry", e);
@@ -2109,6 +2097,11 @@ function createStyles(colors: AppColors) {
     alignItems: "center",
     paddingBottom: 16,
     gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    marginBottom: 14,
   },
   brand: { flexShrink: 1 },
   logo: { fontSize: 32, fontWeight: "800", color: colors.primary, letterSpacing: 1 },

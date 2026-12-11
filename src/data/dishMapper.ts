@@ -1,36 +1,19 @@
 import type { Dish } from "./dishes";
 import type { DishRow } from "@/db/schema";
 
-// Starter pantry names used for initial Pantry Match indicators.
-const STARTER_PANTRY_NAMES = new Set([
-  "Rice (Bigas)",
-  "Cooking Oil",
-  "Soy Sauce (Toyo)",
-  "Vinegar (Suka)",
-  "Fish Sauce (Patis)",
-  "Garlic (Bawang)",
-  "Red Onion (Sibuyas)",
-  "Black Pepper",
-  "Salt",
-  "Bay Leaves (Dahon ng Laurel)",
-  "Oyster Sauce",
-  "Coconut Milk (Gata)",
-  "Mung Beans (Monggo)",
-  "Eggs",
-  "Tomatoes (Kamatis)",
-  "Calamansi",
-  "Ginger (Luya)",
-  "Eggplant (Talong)",
-  "String Beans (Sitaw)",
-  "Water Spinach (Kangkong)",
-  "Chicken (Manok)",
-  "Pork Belly (Liempo)",
-  "Ground Pork (Giniling)",
-  "Bangus (Milkfish)",
-]);
-
 function normalizeName(name: string) {
   return name.trim().toLowerCase();
+}
+
+export function applyPantryToDish(dish: Dish, pantryNames: Set<string>): Dish {
+  const normalizedStocked = new Set(Array.from(pantryNames).map(normalizeName));
+  const ingredients = dish.ingredients.map((ing) => ({
+    ...ing,
+    inStock: normalizedStocked.has(normalizeName(ing.name)),
+  }));
+  const pantryTotal = ingredients.length;
+  const pantryHave = ingredients.filter((i) => i.inStock).length;
+  return { ...dish, ingredients, pantryTotal, pantryHave };
 }
 
 export function mapDishRowToDish(row: DishRow, pantryNames?: Set<string>): Dish {
@@ -41,7 +24,7 @@ export function mapDishRowToDish(row: DishRow, pantryNames?: Set<string>): Dish 
   try { ingredientsRaw = JSON.parse(row.ingredientsJson || "[]"); } catch {}
   try { steps = JSON.parse(row.stepsJson || "[]"); } catch {}
 
-  const stocked = pantryNames ?? new Set(Array.from(STARTER_PANTRY_NAMES).map(normalizeName));
+  const stocked = pantryNames ?? new Set<string>();
   const normalizedStocked = new Set(Array.from(stocked).map(normalizeName));
 
   const ingredients = ingredientsRaw.map((ing: any, idx: number) => {

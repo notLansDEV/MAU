@@ -47,7 +47,7 @@ function RootNavigator() {
         <Stack.Screen name="dish/[id]" />
         <Stack.Screen name="settings" />
       </Stack>
-      <Toaster />
+      <Toaster enableStacking />
     </>
   );
 }

@@ -31,8 +31,9 @@ import { toast } from "sonner-native";
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
-import { listDishes, listPlannedMeals, upsertPlannedMeal } from "@/db/repo";
-import { mapDishRowToDish } from "@/data/dishMapper";
+import { getHiddenBuiltinDishIds } from "@/features/dishes/builtinDishStore";
+import { listDishes, listPlannedMeals, listStockItems, upsertPlannedMeal } from "@/db/repo";
+import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 
@@ -188,7 +189,13 @@ export default function PlanScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedDayKey, setSelectedDayKey] = useState("mon");
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
-  const allDishes = useMemo(() => [...dbDishes, ...DISHES], [dbDishes]);
+  const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
+  const [pantryNames, setPantryNames] = useState<Set<string>>(new Set());
+  const visibleBuiltinDishes = useMemo(
+    () => DISHES.filter((d) => !hiddenBuiltinIds.includes(d.id)).map((d) => applyPantryToDish(d, pantryNames)),
+    [hiddenBuiltinIds, pantryNames],
+  );
+  const allDishes = useMemo(() => [...dbDishes, ...visibleBuiltinDishes], [dbDishes, visibleBuiltinDishes]);
   const [plannedOverrides, setPlannedOverrides] = useState<Record<string, PlannedMeal>>({});
   const selectedDay = WEEK_PLANS.find((day) => day.key === selectedDayKey) ?? WEEK_PLANS[0];
   const [swapVisible, setSwapVisible] = useState(false);
@@ -224,6 +231,39 @@ export default function PlanScreen() {
     return base.map((m) => plannedOverrides[`${selectedDay.key}-${m.meal}`] ?? m);
   }, [selectedDay, plannedOverrides]);
 
+  const totalPlannedWeekCost = useMemo(() => {
+    return WEEK_PLANS.reduce((sum, day) => {
+      const baseMeals = day.meals.length > 0 ? day.meals : MEAL_ORDER.map((meal) => ({
+        id: `${day.key}-${meal.toLowerCase()}`,
+        meal,
+        title: "",
+        price: 0,
+        prepMinutes: 0,
+        cookMinutes: 0,
+        image: "",
+        badges: [] as MealBadge[],
+        empty: meal === "Merienda",
+      } as PlannedMeal));
+
+      const resolved = MEAL_ORDER.map((mealType) => {
+        const base = baseMeals.find((m) => m.meal === mealType) ?? ({
+          id: `${day.key}-${mealType.toLowerCase()}`,
+          meal: mealType,
+          title: "",
+          price: 0,
+          prepMinutes: 0,
+          cookMinutes: 0,
+          image: "",
+          badges: [] as MealBadge[],
+          empty: true,
+        } as PlannedMeal);
+        return plannedOverrides[`${day.key}-${mealType}`] ?? base;
+      });
+
+      return sum + resolved.reduce((daySum, m) => daySum + (m.empty ? 0 : (Number(m.price) || 0)), 0);
+    }, 0);
+  }, [plannedOverrides]);
+
   const swapOptions = useMemo(() => {
     const normalized = swapSearch.trim().toLowerCase();
     return allDishes.filter((dish) => {
@@ -242,8 +282,11 @@ export default function PlanScreen() {
 
   const loadPlanData = useCallback(async () => {
     try {
-      const [dishRows, plannedRows] = await Promise.all([listDishes(), listPlannedMeals()]);
-      setDbDishes(dishRows.map((r) => mapDishRowToDish(r)));
+      const [dishRows, plannedRows, hiddenIds, stockRows] = await Promise.all([listDishes(), listPlannedMeals(), getHiddenBuiltinDishIds(), listStockItems()]);
+      const pantryNames = new Set(stockRows.filter((s) => s.status !== "Out of Stock").map((s) => s.name));
+      setPantryNames(pantryNames);
+      setDbDishes(dishRows.map((r) => mapDishRowToDish(r, pantryNames)));
+      setHiddenBuiltinIds(hiddenIds);
       const map: Record<string, PlannedMeal> = {};
       for (const row of plannedRows) {
         map[`${row.day}-${row.dishName ? "" : ""}`] = map[`${row.day}`] ?? undefined as any;
@@ -425,10 +468,13 @@ export default function PlanScreen() {
           <View style={styles.topCardHeader}>
             <View style={styles.topCardHeaderLeft}>
               <Text style={styles.weekRange}>Dec 1 - Dec 7 · 12 Planned</Text>
-              <Text style={styles.weekCost}>₱2,450</Text>
-              <Text style={styles.weekCostLabel}>Total planned cost for whole week</Text>
+              <Text style={styles.weekCost}>₱{totalPlannedWeekCost.toLocaleString("en-PH")} Planned Cost</Text>
             </View>
-            <Pressable accessibilityRole="button" style={styles.palengkeButton}>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.palengkeButton}
+              onPress={() => router.push({ pathname: "/(tabs)/pantry", params: { view: "palengke" } } as any)}
+            >
               <ShoppingBasket color={colors.white} size={18} />
               <Text style={styles.palengkeButtonText}>Palengke List</Text>
             </Pressable>
@@ -483,7 +529,6 @@ export default function PlanScreen() {
 
             return (
               <View key={mealType} style={styles.mealSection}>
-                <Text style={styles.sectionLabel}>{mealType}</Text>
                 <View style={styles.mealRow}>
                   {meal.empty ? (
                     <View style={styles.emptyThumb}>
@@ -498,6 +543,7 @@ export default function PlanScreen() {
                   )}
 
                   <View style={styles.mealContent}>
+                    <Text style={styles.sectionLabel}>{mealType}</Text>
                     <Text style={styles.mealTitle} numberOfLines={1}>
                       {meal.empty ? "No dish planned" : meal.title}
                     </Text>
@@ -671,6 +717,11 @@ function createStyles(colors: AppColors) {
     justifyContent: "space-between",
     paddingBottom: 10,
     gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    marginBottom: 14,
   },
   brand: {
     flexShrink: 1,
@@ -724,8 +775,9 @@ function createStyles(colors: AppColors) {
   },
   topCard: {
     backgroundColor: colors.primary,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
   },
   topCardHeader: {
     flexDirection: "row",
@@ -737,8 +789,8 @@ function createStyles(colors: AppColors) {
   },
   weekRange: {
     color: "#D3E7E8",
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: 14,
+    fontWeight: "700",
   },
   weekCost: {
     color: colors.white,
@@ -847,13 +899,13 @@ function createStyles(colors: AppColors) {
     borderColor: colors.border,
   },
   thumbnail: {
-    width: 52,
+    width: 60,
     height: 52,
     borderRadius: 12,
     backgroundColor: "#E8EFEF",
   },
   emptyThumb: {
-    width: 52,
+    width: 60,
     height: 52,
     borderRadius: 12,
     backgroundColor: colors.surface,
@@ -877,9 +929,9 @@ function createStyles(colors: AppColors) {
     marginTop: 2,
   },
   trailingButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

@@ -2,7 +2,7 @@ import { Apple, Banknote, Bus, Car, ChevronDown, CirclePlus, Clock, Coffee, Coin
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -25,18 +25,14 @@ import { toast } from "sonner-native";
 import type { Entry, EntryChange, MarketSection } from "@/features/budget/types";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
-import { createCustomCategory, listCustomCategories } from "@/db/repo";
+import { createCustomCategory, listCustomCategories, listPlannedMeals } from "@/db/repo";
 import {
   ADD_CATEGORIES,
   BUDGET_ICONS,
   COLOR_OPTIONS,
-  INITIAL_CHANGES,
-  INITIAL_ENTRIES,
   MINUS_CATEGORIES,
   PRESET_LIMITS,
   SECTION_META,
-  TODAY_LABEL,
-  WEEK_DISHES,
   WEEKLY_BUDGET,
 } from "@/features/budget/constants";
 import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
@@ -55,7 +51,7 @@ export default function BudgetScreen() {
   const entriesAnim = useMemo(() => new Animated.Value(0), []);
   const entriesDragY = useMemo(() => new Animated.Value(0), []);
   const entriesTranslate = useMemo(() => entriesAnim.interpolate({ inputRange: [0, 1], outputRange: [500, 0] }), [entriesAnim]);
-  const [entryChanges, setEntryChanges] = useState<EntryChange[]>(INITIAL_CHANGES);
+  const [entryChanges] = useState<EntryChange[]>([]);
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [targetVisible, setTargetVisible] = useState(false);
@@ -98,6 +94,7 @@ export default function BudgetScreen() {
   const [customCategoryName, setCustomCategoryName] = useState("");
   const [customAddCategories, setCustomAddCategories] = useState<{ id: string; label: string; icon: typeof Wallet; color: string; emoji?: string }[]>([]);
   const [customMinusCategories, setCustomMinusCategories] = useState<{ id: string; label: string; icon: typeof Wallet; color: string; emoji?: string }[]>([]);
+  const [plannedWeekDishes, setPlannedWeekDishes] = useState<{ id: string; name: string; cost: number; image: string; day: string; servings: number }[]>([]);
 
   const loadCustomCategories = useCallback(async () => {
     try {
@@ -116,7 +113,32 @@ export default function BudgetScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { loadCustomCategories(); }, [loadCustomCategories]));
+  const loadPlannedWeek = useCallback(async () => {
+    try {
+      const rows = await listPlannedMeals();
+      const dayOrder: Record<string, number> = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7 };
+      const dayLabel: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+      setPlannedWeekDishes(
+        rows
+          .map((r: any) => ({
+            id: r.id as string,
+            name: String(r.dishName ?? ""),
+            cost: Number(r.cost) || 0,
+            image: String(r.imageUri ?? ""),
+            day: dayLabel[r.day] ?? String(r.day ?? ""),
+            servings: Number(r.servings) || 1,
+            _day: dayOrder[r.day] ?? 99,
+          }))
+          .sort((a: any, b: any) => a._day - b._day || a.name.localeCompare(b.name))
+          .map(({ _day, ...rest }: any) => rest),
+      );
+    } catch (e) {
+      console.warn("Failed to load planned meals", e);
+      setPlannedWeekDishes([]);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void entriesStore.load(); void loadCustomCategories(); void loadPlannedWeek(); }, [loadCustomCategories, loadPlannedWeek]));
   const customizeAnim = useMemo(() => new Animated.Value(0), []);
   const customizeDragY = useMemo(() => new Animated.Value(0), []);
   const customizeTranslate = useMemo(() => customizeAnim.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), [customizeAnim]);
@@ -204,13 +226,22 @@ export default function BudgetScreen() {
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 2 || Math.abs(g.dx) > 2,
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 2,
         onPanResponderMove: (_, g) => {
           if (g.dy > 0) targetDragY.setValue(g.dy);
+          else targetDragY.setValue(0);
         },
         onPanResponderRelease: (_, g) => {
           if (g.dy > 120 || g.vy > 1.2) {
-            closeTargetModal();
+            Animated.timing(targetDragY, {
+              toValue: 700,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => {
+              targetDragY.setValue(0);
+              targetAnim.setValue(0);
+              setTargetVisible(false);
+            });
             return;
           }
           Animated.spring(targetDragY, {
@@ -417,14 +448,26 @@ export default function BudgetScreen() {
     closeCustomizeModal();
   };
 
+  const formatDateLabel = (d: Date) => {
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${days[d.getDay()]} ${d.getDate()}, ${months[d.getMonth()]}`;
+  };
+  const formatMonthLabel = (d: Date) => {
+    const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    return `${months[d.getMonth()]} ${d.getFullYear()}`;
+  };
+
   const saveAdd = () => {
     const amount = Math.max(0, parseInt(addAmount.replace(/[^0-9]/g, ""), 10) || 0);
     if (!amount) return;
     const cat = ADD_CATEGORIES.find((c) => c.id === addCategory);
-    const section = (cat?.label ?? "Other") as "Income" | "Gift" | "Other";
+    const customCat = customAddCategories.find((c) => c.id === addCategory);
+    const section = (customCat?.label ?? cat?.label ?? "Other") as string;
+    const now = new Date();
     setEntries((prev) => [
       ...prev,
-      { id: Math.random().toString(36).slice(2, 10), name: addDesc.trim() || section, amount, section, kind: "add" },
+      { id: `be-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: addDesc.trim() || section, amount, section, kind: "add", date: formatDateLabel(now), month: formatMonthLabel(now), createdAt: now },
     ]);
     setBudget((b) => b + amount);
     setAddAmount(""); setAddDesc(""); setAddCategory("income");
@@ -435,28 +478,56 @@ export default function BudgetScreen() {
   const saveMinus = () => {
     const amount = Math.max(0, parseInt(minusAmount.replace(/[^0-9]/g, ""), 10) || 0);
     if (!amount) return;
-    const label = MINUS_CATEGORIES.find((c) => c.id === minusCategory)?.label ?? "Other";
-    const sectionMap: Record<string, MarketSection> = {
-      Condiments: "Condiments",
-      Gulay: "Gulay",
-      Karne: "Karne",
-      Isda: "Isda",
-      Seafood: "Seafood",
-    };
-    const section = sectionMap[label] ?? "Condiments";
+    const builtin = MINUS_CATEGORIES.find((c) => c.id === minusCategory);
+    const customCat = customMinusCategories.find((c) => c.id === minusCategory);
+    const label = customCat?.label ?? builtin?.label ?? "Other";
+    const now = new Date();
     setEntries((prev) => [
       ...prev,
-      { id: Math.random().toString(36).slice(2, 10), name: minusDesc.trim() || label, amount, section, kind: "expense" },
+      { id: `be-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: minusDesc.trim() || label, amount, section: label, kind: "expense", date: formatDateLabel(now), month: formatMonthLabel(now), createdAt: now },
     ]);
     setMinusAmount(""); setMinusDesc(""); setMinusCategory("gulay");
     closeMinusModal();
     toast.success("Spending added");
   };
 
-  const totalSpent = useMemo(() => entries.filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entries]);
+  const expenseEntriesTotal = useMemo(() => entries.filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entries]);
   const addedTotal = useMemo(() => entries.filter((e) => e.kind === "add").reduce((sum, e) => sum + e.amount, 0), [entries]);
+  const dishesTotal = useMemo(() => plannedWeekDishes.reduce((s, d) => s + d.cost, 0), [plannedWeekDishes]);
+  const totalSpent = useMemo(() => expenseEntriesTotal + dishesTotal, [expenseEntriesTotal, dishesTotal]);
   const remaining = Math.max(0, budget - totalSpent);
   const progress = budget > 0 ? Math.min(totalSpent / budget, 1) : 0;
+  const [displayAddedTotal, setDisplayAddedTotal] = useState(0);
+  const addedAnimFromRef = useRef(0);
+  const addedAnimFrameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const from = addedAnimFromRef.current;
+    const to = addedTotal;
+    if (from === to) {
+      setDisplayAddedTotal(to);
+      return;
+    }
+    if (addedAnimFrameRef.current != null) cancelAnimationFrame(addedAnimFrameRef.current);
+    const duration = 650;
+    const start = Date.now();
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayAddedTotal(Math.round(from + (to - from) * eased));
+      if (t < 1) {
+        addedAnimFrameRef.current = requestAnimationFrame(tick);
+      } else {
+        addedAnimFromRef.current = to;
+        addedAnimFrameRef.current = null;
+      }
+    };
+    addedAnimFrameRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (addedAnimFrameRef.current != null) cancelAnimationFrame(addedAnimFrameRef.current);
+      addedAnimFromRef.current = to;
+    };
+  }, [addedTotal]);
 
   const sectionTotals = useMemo(() => {
     const totals: Record<MarketSection, number> = {
@@ -474,8 +545,6 @@ export default function BudgetScreen() {
     return totals;
   }, [entries]);
 
-  const dishesTotal = useMemo(() => WEEK_DISHES.reduce((s, d) => s + d.cost, 0), []);
-
   const size = 220;
   const stroke = 16;
   const radius = (size - stroke) / 2;
@@ -484,28 +553,34 @@ export default function BudgetScreen() {
   const svgPad = 72;
   const svgSize = size + svgPad * 2;
 
-  // segment ring by section
-  const segments = (Object.keys(SECTION_META) as MarketSection[]).map((section) => {
+  // segment ring by section (includes planned dishes total so ring matches spending total)
+  const baseSegments = (Object.keys(SECTION_META) as MarketSection[]).map((section) => {
     const value = sectionTotals[section];
-    return { section, value, color: SECTION_META[section].color };
+    return { section, value, color: SECTION_META[section].color, isPlanned: false as const };
   });
+  const segments = [
+    ...baseSegments,
+    { section: "Planned Dishes" as const, value: dishesTotal, color: "#8B8FA3", isPlanned: true as const },
+  ];
   const totalForRing = Math.max(totalSpent, 1);
   let offsetAcc = 0;
-  let angleAcc = -90;
   const segmentRender = segments.map((seg) => {
-    const share = totalSpent > 0 ? seg.value / totalForRing : 1 / segments.length;
-    const segAngle = share * 360 * (totalSpent > 0 ? progress : 1);
-    // When nothing spent, show no arc but still place labels evenly.
-    const visibleSegAngle = totalSpent > 0 ? share * 360 * progress : 0;
+    const visibleSegAngle = totalSpent > 0 ? (seg.value / totalForRing) * 360 * progress : 0;
     const segLen = (visibleSegAngle / 360) * circumference;
-    const midAngle = angleAcc + (totalSpent > 0 ? visibleSegAngle : segAngle) / 2;
     const dashArray = `${segLen} ${circumference - segLen}`;
     const dashOffset = -offsetAcc;
-    const item = { ...seg, segLen, dashArray, dashOffset, midAngle };
+    const item = { ...seg, segLen, dashArray, dashOffset };
     offsetAcc += segLen;
-    angleAcc += totalSpent > 0 ? visibleSegAngle : segAngle;
     return item;
   });
+
+  const premadeSlots: { section: MarketSection; angle: number }[] = [
+    { section: "Condiments", angle: -140 },
+    { section: "Gulay", angle: -40 },
+    { section: "Karne", angle: 25 },
+    { section: "Isda", angle: 90 },
+    { section: "Seafood", angle: 155 },
+  ];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -518,7 +593,7 @@ export default function BudgetScreen() {
           <View style={styles.topBarRight}>
             <View style={styles.budgetPill}>
               <Text style={styles.budgetLabel}>Weekly Budget</Text>
-              <Text style={styles.budgetValue}>P {totalSpent}/{weeklyBudget}</Text>
+              <Text style={styles.budgetValue}>₱{totalSpent.toLocaleString("en-PH")}/{weeklyBudget.toLocaleString("en-PH")}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Open settings" style={styles.menuButton} onPress={() => router.push("/settings")}>
               <Settings color={colors.primary} size={28} strokeWidth={2.2} />
@@ -544,38 +619,43 @@ export default function BudgetScreen() {
                   fill="none"
                 />
                 {segmentRender.map((seg) => {
-                  const rad = (seg.midAngle * Math.PI) / 180;
+                  if (seg.segLen <= 0) return null;
+                  return (
+                    <Circle
+                      key={seg.section}
+                      cx={center}
+                      cy={center}
+                      r={radius}
+                      stroke={seg.color}
+                      strokeWidth={stroke}
+                      fill="none"
+                      strokeDasharray={seg.dashArray}
+                      strokeDashoffset={seg.dashOffset}
+                      strokeLinecap="butt"
+                      rotation="-90"
+                      origin={`${center}, ${center}`}
+                    />
+                  );
+                })}
+                {premadeSlots.map((slot) => {
+                  const value = sectionTotals[slot.section];
+                  if (value <= 0) return null;
+                  const rad = (slot.angle * Math.PI) / 180;
                   const iconRadius = radius + 52;
                   const x1 = center + (radius + stroke / 2 + 2) * Math.cos(rad);
                   const y1 = center + (radius + stroke / 2 + 2) * Math.sin(rad);
                   const x2 = center + (iconRadius - 16) * Math.cos(rad);
                   const y2 = center + (iconRadius - 16) * Math.sin(rad);
-                  return (
-                    <G key={seg.section}>
-                      <Circle
-                        cx={center}
-                        cy={center}
-                        r={radius}
-                        stroke={seg.color}
-                        strokeWidth={stroke}
-                        fill="none"
-                        strokeDasharray={seg.dashArray}
-                        strokeDashoffset={seg.dashOffset}
-                        strokeLinecap="butt"
-                        rotation="-90"
-                        origin={`${center}, ${center}`}
-                      />
-                      <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={seg.color} strokeWidth={2} strokeLinecap="round" />
-                    </G>
-                  );
+                  return <Line key={`line-${slot.section}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={SECTION_META[slot.section].color} strokeWidth={2} strokeLinecap="round" />;
                 })}
               </G>
             </Svg>
 
-            {segmentRender.map((seg) => {
-              const meta = SECTION_META[seg.section as MarketSection];
+            {premadeSlots.map((slot) => {
+              const meta = SECTION_META[slot.section];
               const Icon = meta.icon;
-              const rad = (seg.midAngle * Math.PI) / 180;
+              const value = sectionTotals[slot.section];
+              const rad = (slot.angle * Math.PI) / 180;
               const iconRadius = radius + 52;
               const cx = svgPad + center + iconRadius * Math.cos(rad);
               const cy = svgPad + center + iconRadius * Math.sin(rad);
@@ -583,23 +663,24 @@ export default function BudgetScreen() {
               const textAlign = cos > 0.2 ? "left" : cos < -0.2 ? "right" : "center";
               const labelWidth = 72;
               const labelLeft = cos > 0.2 ? cx - 10 : cos < -0.2 ? cx - labelWidth + 10 : cx - labelWidth / 2;
+              const hasSpending = value > 0;
               return (
-                <View key={seg.section} pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <View style={[styles.cornerIcon, { position: "absolute", left: cx - 14, top: cy - 14, backgroundColor: meta.color, borderColor: meta.color }]}>
+                <View key={slot.section} pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <View style={[styles.cornerIcon, { position: "absolute", left: cx - 14, top: cy - 14, backgroundColor: meta.color, borderColor: meta.color, opacity: hasSpending ? 1 : 0.45 }]}>
                     <Icon color={colors.white} size={14} />
                   </View>
                   <View style={{ position: "absolute", left: labelLeft, top: cy + 16, width: labelWidth }}>
-                    <Text style={[styles.cornerLabel, { textAlign }]} numberOfLines={1}>{seg.section}</Text>
-                    <Text style={[styles.cornerValue, { color: meta.color, textAlign }]}>{sectionTotals[seg.section as MarketSection]}</Text>
+                    <Text style={[styles.cornerLabel, { textAlign, color: hasSpending ? colors.text : colors.textMuted }]} numberOfLines={1}>{slot.section}</Text>
+                    <Text style={[styles.cornerValue, { color: meta.color, textAlign, opacity: hasSpending ? 1 : 0.55 }]}>₱{Number(value).toLocaleString("en-PH")}</Text>
                   </View>
                 </View>
               );
             })}
 
             <View style={styles.ringCenter}>
-              {addedTotal > 0 ? <Text style={styles.addedCenter}>+P{addedTotal}</Text> : null}
-              <Text style={styles.ringAmount}>P{remaining}</Text>
-              <Text style={styles.ringLabel}>for current{"\n"}week budget</Text>
+              {addedTotal > 0 ? <Text style={styles.addedCenter}>+₱{displayAddedTotal.toLocaleString("en-PH")}</Text> : null}
+              <Text style={styles.ringAmount}>₱{totalSpent.toLocaleString("en-PH")}</Text>
+              <Text style={styles.ringLabel}>spent this week</Text>
             </View>
           </View>
         </View>
@@ -614,8 +695,8 @@ export default function BudgetScreen() {
           </View>
 
           <View style={styles.totalBadge}>
-            <Text style={styles.totalBadgeLabel}>Total</Text>
-            <Text style={styles.totalBadgeValue}>P{totalSpent}</Text>
+            <Text style={styles.totalBadgeLabel}>Total Spent</Text>
+            <Text style={styles.totalBadgeValue}>₱{totalSpent.toLocaleString("en-PH")}</Text>
           </View>
 
           <View style={styles.budgetRow}>
@@ -638,7 +719,7 @@ export default function BudgetScreen() {
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Dishes Plan This Week</Text>
-          <Text style={styles.sectionCount}>{WEEK_DISHES.length} dishes</Text>
+          <Text style={styles.sectionCount}>{plannedWeekDishes.length} dishes</Text>
         </View>
 
         <View style={styles.dishList}>
@@ -646,19 +727,25 @@ export default function BudgetScreen() {
             <Text style={styles.dishListHeaderText}>Cost per Dish</Text>
             <Text style={styles.dishListHeaderText}>Price</Text>
           </View>
-          {WEEK_DISHES.map((dish) => (
-            <View key={dish.id} style={styles.dishRow}>
-              <Image source={dish.image ? { uri: dish.image } : DISH_PLACEHOLDER} style={styles.dishImage} contentFit="cover" />
-              <View style={styles.dishInfo}>
-                <Text style={styles.dishName}>{dish.name}</Text>
-                <Text style={styles.dishMeta}>{dish.day} · {dish.servings} servings</Text>
-              </View>
-              <Text style={styles.dishCost}>P{dish.cost}</Text>
+          {plannedWeekDishes.length === 0 ? (
+            <View style={styles.emptyDishState}>
+              <Text style={styles.emptyDishText}>No dishes planned for this week yet.</Text>
             </View>
-          ))}
+          ) : (
+            plannedWeekDishes.map((dish) => (
+              <View key={dish.id} style={styles.dishRow}>
+                <Image source={dish.image ? { uri: dish.image } : DISH_PLACEHOLDER} style={styles.dishImage} contentFit="cover" />
+                <View style={styles.dishInfo}>
+                  <Text style={styles.dishName}>{dish.name}</Text>
+                  <Text style={styles.dishMeta}>{dish.day} · {dish.servings} serving{dish.servings === 1 ? "" : "s"}</Text>
+                </View>
+                <Text style={styles.dishCost}>₱{dish.cost.toLocaleString("en-PH")}</Text>
+              </View>
+            ))
+          )}
           <View style={styles.dishTotalRow}>
             <Text style={styles.dishTotalLabel}>Total</Text>
-            <Text style={styles.dishTotalValue}>P{dishesTotal}</Text>
+            <Text style={styles.dishTotalValue}>₱{dishesTotal.toLocaleString("en-PH")}</Text>
           </View>
         </View>
       </ScrollView>
@@ -707,7 +794,7 @@ export default function BudgetScreen() {
             </View>
 
             <Text style={styles.fieldLabel}>Amount</Text>
-            <TextInput value={addAmount} onChangeText={(v) => setAddAmount(v.replace(/[^0-9.]/g, ""))} placeholder="P 0" placeholderTextColor={colors.textMuted} keyboardType="numeric" style={styles.input} />
+            <TextInput value={addAmount} onChangeText={(v) => setAddAmount(v.replace(/[^0-9.]/g, ""))} placeholder="₱0" placeholderTextColor={colors.textMuted} keyboardType="numeric" style={styles.input} />
             <Text style={styles.fieldLabel}>Description (optional)</Text>
             <TextInput value={addDesc} onChangeText={setAddDesc} placeholder="e.g. Extra allowance" placeholderTextColor={colors.textMuted} style={styles.input} />
 
@@ -764,7 +851,7 @@ export default function BudgetScreen() {
             </View>
 
             <Text style={styles.fieldLabel}>Amount</Text>
-            <TextInput value={minusAmount} onChangeText={(v) => setMinusAmount(v.replace(/[^0-9.]/g, ""))} placeholder="P 0" placeholderTextColor={colors.textMuted} keyboardType="numeric" style={styles.input} />
+            <TextInput value={minusAmount} onChangeText={(v) => setMinusAmount(v.replace(/[^0-9.]/g, ""))} placeholder="₱0" placeholderTextColor={colors.textMuted} keyboardType="numeric" style={styles.input} />
             <Text style={styles.fieldLabel}>Description (optional)</Text>
             <TextInput value={minusDesc} onChangeText={setMinusDesc} placeholder="e.g. Bought kangkong" placeholderTextColor={colors.textMuted} style={styles.input} />
 
@@ -831,7 +918,7 @@ export default function BudgetScreen() {
             <View style={styles.presetsRow}>
               {PRESET_LIMITS.map((amount) => {
                 const active = parsedTarget === amount;
-                const label = amount === 1500 ? "P1.5k" : amount === 2000 ? "P2k" : amount === 2500 ? "P2.5k" : "P3.5k";
+                const label = amount === 1500 ? "₱1.5k" : amount === 2000 ? "₱2k" : amount === 2500 ? "₱2.5k" : "₱3.5k";
                 return (
                   <Pressable
                     key={amount}
@@ -1095,15 +1182,19 @@ export default function BudgetScreen() {
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.entriesDateLabel}>{TODAY_LABEL}</Text>
-              {entries.map((entry) => {
+              <Text style={styles.entriesDateLabel}>Recent entries</Text>
+              {entries.length === 0 ? (
+                <Text style={styles.entryDetailEmpty}>No budget entries yet.</Text>
+              ) : entries.map((entry) => {
                 const isAdd = entry.kind === "add";
                 const addMeta = ADD_CATEGORIES.find((c) => c.label === entry.section);
+                const customAddMeta = customAddCategories.find((c) => c.label === entry.section);
+                const customMinusMeta = customMinusCategories.find((c) => c.label === entry.section);
                 const meta = !isAdd ? SECTION_META[entry.section as MarketSection] : null;
-                const Icon = isAdd ? (addMeta?.icon ?? Banknote) : (meta?.icon ?? Leaf);
-                const color = isAdd ? "#22A06A" : (meta?.color ?? colors.textMuted);
+                const Icon = isAdd ? (customAddMeta?.icon ?? addMeta?.icon ?? Banknote) : (customMinusMeta?.icon ?? meta?.icon ?? Leaf);
+                const color = isAdd ? (customAddMeta?.color ?? addMeta?.color ?? "#22A06A") : (customMinusMeta?.color ?? meta?.color ?? colors.textMuted);
                 const expanded = expandedEntryId === entry.id;
-                const changes = entryChanges.filter((c) => c.date === TODAY_LABEL && c.entryId === entry.id);
+                const changes = entryChanges.filter((c) => c.entryId === entry.id);
                 return (
                   <View key={entry.id}>
                     <Pressable style={styles.entryRow} onPress={() => setExpandedEntryId(expanded ? null : entry.id)}>
@@ -1114,10 +1205,16 @@ export default function BudgetScreen() {
                         <Text style={styles.entryName}>{entry.name}</Text>
                         <Text style={styles.entrySection}>{entry.section}</Text>
                       </View>
-                      <Text style={[styles.entryAmount, isAdd && styles.entryAmountAdd]}>{isAdd ? "+" : ""}P{entry.amount}</Text>
+                      <Text style={[styles.entryAmount, isAdd ? styles.entryAmountAdd : styles.entryAmountMinus]}>{isAdd ? "+" : "-"}₱{Number(entry.amount).toLocaleString("en-PH")}</Text>
                     </Pressable>
                     {expanded ? (
                       <View style={styles.entryDetailCard}>
+                        <View style={styles.addedAtRow}>
+                          <Clock color={colors.textMuted} size={13} />
+                          <Text style={styles.addedAtText}>
+                            Added at {entry.createdAt ? new Date(entry.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "--:--"}
+                          </Text>
+                        </View>
                         {changes.length === 0 ? (
                           <Text style={styles.entryDetailEmpty}>No changes for this day</Text>
                         ) : (
@@ -1133,11 +1230,11 @@ export default function BudgetScreen() {
                               <View style={styles.changeAmounts}>
                                 <View style={styles.changeCard}>
                                   <Text style={styles.changeCardLabel}>Was</Text>
-                                  <Text style={styles.changeWas}>P{change.was}</Text>
+                                  <Text style={styles.changeWas}>₱{Number(change.was).toLocaleString("en-PH")}</Text>
                                 </View>
                                 <View style={styles.changeCard}>
                                   <Text style={styles.changeCardLabel}>Now</Text>
-                                  <Text style={styles.changeNow}>P{change.now}</Text>
+                                  <Text style={styles.changeNow}>₱{Number(change.now).toLocaleString("en-PH")}</Text>
                                 </View>
                               </View>
                             </View>
@@ -1152,7 +1249,6 @@ export default function BudgetScreen() {
                             style={[styles.entryActionBtn, styles.entryActionBtnDanger]}
                             onPress={() => {
                               setEntries((prev) => prev.filter((e) => e.id !== entry.id));
-                              setEntryChanges((prev) => prev.filter((c) => c.entryId !== entry.id));
                               setExpandedEntryId(null);
                             }}
                           >
@@ -1177,7 +1273,7 @@ export default function BudgetScreen() {
             </Pressable>
             <View style={styles.entriesTotalRow}>
               <Text style={styles.entriesTotalLabel}>Total</Text>
-              <Text style={styles.entriesTotalValue}>P{totalSpent}</Text>
+              <Text style={styles.entriesTotalValue}>₱{totalSpent.toLocaleString("en-PH")}</Text>
             </View>
           </Animated.View>
         </View>
@@ -1190,7 +1286,7 @@ function createStyles(colors: AppColors) {
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surface },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
-  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingBottom: 16, gap: 12 },
+  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingBottom: 16, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.border, marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 14 },
   brand: { flexShrink: 1 },
   logo: { fontSize: 32, fontWeight: "800", color: colors.primary, letterSpacing: 1 },
   tagline: { fontSize: 13, color: colors.secondary, marginTop: 2, fontWeight: "500" },
@@ -1248,9 +1344,9 @@ function createStyles(colors: AppColors) {
   cornerValue: { fontSize: 12, fontWeight: "800" },
   ringWrap: { width: 308, height: 308, alignItems: "center", justifyContent: "center" },
   ringCenter: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  addedCenter: { fontSize: 14, fontWeight: "800", color: "#22A06A", marginBottom: 4 },
-  ringAmount: { fontSize: 28, fontWeight: "800", color: colors.text },
-  ringLabel: { fontSize: 12, color: colors.textMuted, textAlign: "center", marginTop: 4, fontWeight: "600" },
+  addedCenter: { fontSize: 14, fontWeight: "800", color: "#2EAF6D", marginBottom: 2 },
+  ringAmount: { fontSize: 26, fontWeight: "800", color: "#D96C6C" },
+  ringLabel: { fontSize: 11, color: colors.textMuted, textAlign: "center", marginTop: 2, fontWeight: "600" },
 
   entriesCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, marginBottom: 16 },
   entriesTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 },
@@ -1302,6 +1398,8 @@ function createStyles(colors: AppColors) {
   dishTotalRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 14, backgroundColor: colors.surface },
   dishTotalLabel: { fontSize: 15, fontWeight: "800", color: colors.text },
   dishTotalValue: { fontSize: 16, fontWeight: "800", color: colors.primary },
+  emptyDishState: { paddingHorizontal: 14, paddingVertical: 20, alignItems: "center" },
+  emptyDishText: { fontSize: 13, color: colors.textMuted, fontWeight: "500", textAlign: "center" },
 
   modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
   modalBackdrop: { ...StyleSheet.absoluteFill },
@@ -1488,6 +1586,7 @@ function createStyles(colors: AppColors) {
   entrySection: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   entryAmount: { fontSize: 15, fontWeight: "800", color: colors.text },
   entryAmountAdd: { color: "#22A06A" },
+  entryAmountMinus: { color: "#D96C6C" },
   entriesTotalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 14, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.border },
   entriesTotalLabel: { fontSize: 16, fontWeight: "800", color: colors.text },
   entriesTotalValue: { fontSize: 18, fontWeight: "800", color: colors.primary },
@@ -1507,6 +1606,8 @@ function createStyles(colors: AppColors) {
   changeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   changeTimeWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
   changeTime: { fontSize: 12, color: colors.textMuted, fontWeight: "600" },
+  addedAtRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 },
+  addedAtText: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   changeDate: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   changeAmounts: { flexDirection: "row", gap: 10 },
   changeCard: {

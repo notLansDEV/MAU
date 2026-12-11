@@ -1,9 +1,10 @@
 import { Camera, ImageIcon, Settings, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
+  BackHandler,
   Easing,
   KeyboardAvoidingView,
   PanResponder,
@@ -26,6 +27,7 @@ import { getDish, getSetting, setSetting, updateDish } from "@/db/repo";
 import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { getDishById } from "@/data/dishes";
 import { toast } from "sonner-native";
 
 type CreateTab = "Ingredients" | "Cooking Steps";
@@ -34,6 +36,7 @@ type IngredientRow = {
   id: string;
   portion: string;
   name: string;
+  price: string;
 };
 
 type StepRow = {
@@ -270,8 +273,9 @@ function createStepRowStyles(colors: AppColors) {
 export default function CreateScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { editDishId } = useLocalSearchParams<{ editDishId?: string }>();
+  const { editDishId, templateDishId, returnTo } = useLocalSearchParams<{ editDishId?: string; templateDishId?: string; returnTo?: string }>();
   const [editingDishId, setEditingDishId] = useState<string | null>(null);
+  const [returnToPath, setReturnToPath] = useState<string | null>(null);
   const [dishName, setDishName] = useState("");
   const [coverImageUri, setCoverImageUri] = useState("");
   const [saving, setSaving] = useState(false);
@@ -318,7 +322,7 @@ export default function CreateScreen() {
   const [cookTime, setCookTime] = useState("");
   const [activeTab, setActiveTab] = useState<CreateTab>("Ingredients");
   const [ingredients, setIngredients] = useState<IngredientRow[]>([
-    { id: makeId(), portion: "", name: "" },
+    { id: makeId(), portion: "", name: "", price: "" },
   ]);
   const [steps, setSteps] = useState<StepRow[]>([{ id: makeId(), description: "" }]);
   const [quantityModalVisible, setQuantityModalVisible] = useState(false);
@@ -426,6 +430,49 @@ export default function CreateScreen() {
   };
 
   useEffect(() => {
+    const id = typeof templateDishId === "string" ? templateDishId : "";
+    if (!id) return;
+    const dish = getDishById(id);
+    if (!dish) return;
+    setEditingDishId(null);
+    setReturnToPath(typeof returnTo === "string" ? returnTo : null);
+    setDishName(dish.title ?? "");
+    setCoverImageUri(dish.image ?? "");
+    setSelectedCategories([dish.category || "Ulam"]);
+    setBudget(dish.price ? String(dish.price) : "");
+    setPrepTime(dish.prepMinutes ? String(dish.prepMinutes) : "");
+    setCookTime(dish.minutes ? String(dish.minutes) : "");
+    setIngredients(
+      dish.ingredients.length
+        ? dish.ingredients.map((i) => ({
+            id: makeId(),
+            portion: i.amount ?? "",
+            name: i.name ?? "",
+            price: i.price != null ? String(i.price) : "",
+          }))
+        : [{ id: makeId(), portion: "", name: "", price: "" }],
+    );
+    setSteps(
+      dish.steps.length
+        ? dish.steps.map((s) => ({ id: makeId(), description: s }))
+        : [{ id: makeId(), description: "" }],
+    );
+    router.setParams({ templateDishId: undefined } as any);
+  }, [templateDishId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!returnToPath) return undefined;
+      const onBack = () => {
+        router.replace(returnToPath as any);
+        return true;
+      };
+      const sub = BackHandler.addEventListener("hardwareBackPress", onBack);
+      return () => sub.remove();
+    }, [returnToPath]),
+  );
+
+  useEffect(() => {
     const id = typeof editDishId === "string" ? editDishId : "";
     if (!id) return;
     let cancelled = false;
@@ -434,6 +481,7 @@ export default function CreateScreen() {
         const row = await getDish(id);
         if (!row || cancelled) return;
         setEditingDishId(row.id);
+        setReturnToPath(typeof returnTo === "string" ? returnTo : null);
         setDishName(row.name ?? "");
         setCoverImageUri(row.coverUri ?? "");
         try {
@@ -451,6 +499,7 @@ export default function CreateScreen() {
                 id: makeId(),
                 portion: String(i?.portion ?? ""),
                 name: String(i?.name ?? ""),
+                price: i?.price != null && i?.price !== "" ? String(i.price) : "",
               })),
             );
           }
@@ -462,7 +511,7 @@ export default function CreateScreen() {
           }
         } catch {}
         // Clear param so normal Create tab use doesn't stay in edit mode.
-        router.setParams({ editDishId: undefined } as any);
+        router.setParams({ editDishId: undefined, returnTo: undefined } as any);
       } catch (e) {
         console.warn("Failed to load dish for editing", e);
       }
@@ -490,8 +539,12 @@ export default function CreateScreen() {
         cookTime: cookTime.trim(),
         ingredientsJson: JSON.stringify(
           ingredients
-            .map((i) => ({ portion: i.portion.trim(), name: i.name.trim() }))
-            .filter((i) => i.name || i.portion),
+            .map((i) => ({
+              portion: i.portion.trim(),
+              name: i.name.trim(),
+              price: Math.max(0, parseFloat(i.price || "0") || 0),
+            }))
+            .filter((i) => i.name || i.portion || i.price > 0),
         ),
         stepsJson: JSON.stringify(
           steps.map((s) => s.description.trim()).filter(Boolean),
@@ -501,9 +554,12 @@ export default function CreateScreen() {
 
       if (editingDishId) {
         await updateDish(editingDishId, payload);
+        const destination = returnToPath;
         setEditingDishId(null);
+        setReturnToPath(null);
         toast.success("Dish updated");
-        router.back();
+        if (destination) router.replace(destination as any);
+        else router.back();
       } else {
         await db.insert(dishes).values({
           id: makeId(),
@@ -511,13 +567,21 @@ export default function CreateScreen() {
           createdAt: now,
         });
 
+        if (returnToPath) {
+          const destination = returnToPath;
+          setReturnToPath(null);
+          toast.success("Dish saved locally");
+          router.replace(destination as any);
+          return;
+        }
+
         setDishName("");
         setCoverImageUri("");
         setSelectedCategories(["Ulam"]);
         setBudget("");
         setPrepTime("");
         setCookTime("");
-        setIngredients([{ id: makeId(), portion: "", name: "" }]);
+        setIngredients([{ id: makeId(), portion: "", name: "", price: "" }]);
         setSteps([{ id: makeId(), description: "" }]);
         toast.success("Dish saved locally");
       }
@@ -530,7 +594,7 @@ export default function CreateScreen() {
   };
 
   const addIngredient = () => {
-    setIngredients((current) => [...current, { id: makeId(), portion: "", name: "" }]);
+    setIngredients((current) => [...current, { id: makeId(), portion: "", name: "", price: "" }]);
   };
 
   const updateIngredient = (id: string, field: keyof IngredientRow, value: string) => {
@@ -721,6 +785,16 @@ export default function CreateScreen() {
       }),
     [quantityDragY],
   );
+
+  const canSave = useMemo(() => {
+    const hasName = dishName.trim().length > 0;
+    const hasBudget = budget.trim().length > 0;
+    const hasPrepTime = prepTime.trim().length > 0;
+    const hasCookTime = cookTime.trim().length > 0;
+    const hasIngredient = ingredients.some((i) => i.name.trim().length > 0);
+    const hasStep = steps.some((s) => s.description.trim().length > 0);
+    return hasName && hasBudget && hasPrepTime && hasCookTime && hasIngredient && hasStep;
+  }, [dishName, budget, prepTime, cookTime, ingredients, steps]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -955,6 +1029,14 @@ export default function CreateScreen() {
                       placeholderTextColor={colors.textMuted}
                       style={[styles.input, styles.nameInput]}
                     />
+                    <TextInput
+                      value={ingredient.price}
+                      onChangeText={(value) => updateIngredient(ingredient.id, "price", value.replace(/[^0-9.]/g, ""))}
+                      placeholder="₱"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="decimal-pad"
+                      style={[styles.input, styles.priceInput]}
+                    />
                   </View>
                 </SwipeToDelete>
               ))
@@ -988,7 +1070,12 @@ export default function CreateScreen() {
           </View>
         )}
 
-        <Pressable accessibilityRole="button" style={[styles.saveButton, saving && { opacity: 0.7 }]} onPress={handleSaveUlam} disabled={saving}>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.saveButton, (!canSave || saving) && styles.saveButtonDisabled]}
+          onPress={handleSaveUlam}
+          disabled={saving || !canSave}
+        >
           <UtensilsCrossed color={colors.white} size={18} />
           <Text style={styles.saveButtonText}>{saving ? "Saving..." : editingDishId ? "Update Ulam" : "Save Ulam"}</Text>
         </Pressable>
@@ -1299,6 +1386,11 @@ function createStyles(colors: AppColors) {
     justifyContent: "space-between",
     paddingBottom: 16,
     gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    marginBottom: 14,
   },
   brand: { flexShrink: 1 },
   logo: { fontSize: 32, fontWeight: "800", color: colors.primary, letterSpacing: 1 },
@@ -1478,6 +1570,7 @@ function createStyles(colors: AppColors) {
   rowNoMargin: { marginBottom: 0 },
   portionInput: { flex: 0.9 },
   nameInput: { flex: 1.4 },
+  priceInput: { flex: 0.7, textAlign: "center" },
   saveButton: {
     height: 52,
     borderRadius: 14,
@@ -1486,6 +1579,9 @@ function createStyles(colors: AppColors) {
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+  },
+  saveButtonDisabled: {
+    opacity: 0.45,
   },
   saveButtonText: { color: colors.white, fontSize: 16, fontWeight: "700" },
   separator: { height: 1, backgroundColor: colors.border, marginVertical: 18 },

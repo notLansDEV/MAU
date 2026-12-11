@@ -4,8 +4,11 @@ export type Entry = {
   id: string;
   name: string;
   amount: number;
-  section: MarketSection | "Income" | "Gift" | "Other";
+  section: MarketSection | "Income" | "Gift" | "Other" | string;
   kind: "expense" | "add";
+  date?: string;
+  month?: string;
+  createdAt?: string | number | Date;
 };
 
 export type EntryChange = {

@@ -6,6 +6,7 @@ import {
   Calendar,
   Check,
   ChevronDown,
+  Clock,
   Flame,
   Fish,
   Gift,
@@ -35,18 +36,21 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { entriesStore } from "@/features/budget/entriesStore";
-import { SECTION_META } from "@/features/budget/constants";
+import { SECTION_META, BUDGET_ICONS } from "@/features/budget/constants";
 import type { Entry } from "@/features/budget/types";
+import { listCustomCategories, getSetting } from "@/db/repo";
+import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
 
 type Kind = "add" | "minus";
 
 type HistoryItem = {
   id: string;
-  kind: Kind;
+  kind: "add" | "minus" | "target";
   category: string;
   amount: number;
   date: string; // display group
   month: string;
+  time: string;
   was?: number;
   now?: number;
   leftAfter?: number;
@@ -63,26 +67,96 @@ export default function BudgetHistoryScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [storeEntries, setStoreEntries] = useState<Entry[]>(entriesStore.get());
+  const [customCats, setCustomCats] = useState<any[]>([]);
+  const [baseBudget, setBaseBudget] = useState<number>(DEFAULT_SETTINGS.weeklyBudget);
+
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setStoreEntries(entriesStore.get()); }); return () => { unsub(); }; }, []);
-  useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
-  const items: HistoryItem[] = storeEntries.map((e) => {
-    const meta = e.kind === "expense" ? SECTION_META[e.section as keyof typeof SECTION_META] : null;
-    const color = e.kind === "add" ? (e.section === "Income" ? "#2E7D6B" : e.section === "Gift" ? "#E07A2F" : "#3B82C4") : (meta?.color ?? colors.textMuted);
-    const icon = e.kind === "add" ? (e.section === "Gift" ? Gift : e.section === "Other" ? Banknote : Wallet) : (meta?.icon ?? Leaf);
-    return {
-      id: e.id,
-      kind: e.kind === "add" ? "add" : "minus",
-      category: e.section,
-      amount: e.amount,
-      date: "Sat 5, Dec",
-      month: "December 2026",
-      was: e.kind === "add" ? Math.max(0, 500 - e.amount) : undefined,
-      now: e.kind === "add" ? 500 : undefined,
-      leftAfter: e.kind !== "add" ? Math.max(0, 500 - e.amount) : undefined,
-      icon,
-      color,
-    };
-  });
+  const loadExtras = useCallback(async () => {
+    try {
+      const [cats, budgetSetting] = await Promise.all([listCustomCategories(), getSetting("weeklyBudget")]);
+      setCustomCats(cats as any[]);
+      const parsed = Number(budgetSetting);
+      if (Number.isFinite(parsed) && parsed >= 0) setBaseBudget(parsed);
+    } catch (e) {
+      console.warn("Failed to load history extras", e);
+    }
+  }, []);
+  useFocusEffect(useCallback(() => { void entriesStore.load(); void loadExtras(); }, [loadExtras]));
+
+  const formatDateLabel = (d: Date) => {
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${days[d.getDay()]} ${d.getDate()}, ${months[d.getMonth()]}`;
+  };
+  const formatMonthLabel = (d: Date) => {
+    const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    return `${months[d.getMonth()]} ${d.getFullYear()}`;
+  };
+
+  const items: HistoryItem[] = useMemo(() => {
+    // oldest -> newest for accurate running balance
+    const sorted = [...storeEntries].sort((a, b) => {
+      const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return da - db;
+    });
+
+    let running = 0; // running net balance from transaction history
+    const byId = new Map<string, { leftAfter?: number }>();
+
+    for (const e of sorted) {
+      const isAdd = e.kind === "add";
+      const isExpense = e.kind === "expense";
+      if (isAdd) running += Number(e.amount) || 0;
+      else if (isExpense) running -= Number(e.amount) || 0;
+      // target changes don't affect spend/receive balance in this model
+      byId.set(e.id, { leftAfter: (isAdd || isExpense) ? running : undefined });
+    }
+
+    // display newest first (store is already desc, but keep stable)
+    const display = [...storeEntries].sort((a, b) => {
+      const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return db - da;
+    });
+
+    return display.map((e) => {
+      const created = e.createdAt ? new Date(e.createdAt) : new Date();
+      const time = created.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+      const isAdd = e.kind === "add";
+      const isTarget = (e.kind as any) === "target" || e.section === "Target Budget";
+      const custom = customCats.find((c: any) => c.label === e.section && (c.scope === (isAdd ? "add" : "minus") || isTarget));
+      const customIcon = custom ? (BUDGET_ICONS.find((i) => i.id === custom.iconId)?.icon ?? Wallet) : null;
+      const customColor = custom?.color;
+
+      const meta = !isAdd && !isTarget ? SECTION_META[e.section as keyof typeof SECTION_META] : null;
+      const addMeta = isAdd ? (e.section === "Income" ? { icon: Wallet, color: "#2E7D6B" } : e.section === "Gift" ? { icon: Gift, color: "#E07A2F" } : e.section === "Other" ? { icon: Banknote, color: "#3B82C4" } : null) : null;
+
+      const icon = (customIcon ?? (isTarget ? Wallet : isAdd ? (addMeta?.icon ?? Wallet) : (meta?.icon ?? Leaf))) as typeof Leaf;
+      const color = customColor ?? (isTarget ? "#6B7280" : isAdd ? (addMeta?.color ?? "#2E7D6B") : (meta?.color ?? colors.textMuted));
+
+      const snap = byId.get(e.id);
+      // Was/Now only for target budget changes where previousTarget !== newTarget
+      const was = isTarget && (e as any).was != null ? Number((e as any).was) : undefined;
+      const now = isTarget && (e as any).now != null ? Number((e as any).now) : undefined;
+      const showWasNow = isTarget && was !== undefined && now !== undefined && was !== now;
+
+      return {
+        id: e.id,
+        kind: (isTarget ? "target" : (isAdd ? "add" : "minus")) as "add" | "minus" | "target",
+        category: e.section,
+        amount: Number(e.amount) || 0,
+        date: e.date || formatDateLabel(created),
+        month: e.month || formatMonthLabel(created),
+        time,
+        was: showWasNow ? was : undefined,
+        now: showWasNow ? now : undefined,
+        leftAfter: (!isTarget && (isAdd || e.kind === "expense")) ? snap?.leftAfter : undefined,
+        icon,
+        color,
+      };
+    });
+  }, [storeEntries, customCats, colors.textMuted]);
   const setItems = (next: HistoryItem[] | ((prev: HistoryItem[]) => HistoryItem[])) => {
     const resolved = typeof next === "function" ? (next as any)(items) : next;
     const ids = new Set(resolved.map((i: HistoryItem) => i.id));
@@ -97,7 +171,7 @@ export default function BudgetHistoryScreen() {
   const openFilter = () => { setFilterOpen(true); filterAnim.setValue(0); filterDragY.setValue(0); Animated.timing(filterAnim,{toValue:1,duration:220,useNativeDriver:true}).start(); };
   const closeFilter = () => { Animated.parallel([Animated.timing(filterAnim,{toValue:0,duration:180,useNativeDriver:true}),Animated.timing(filterDragY,{toValue:0,duration:180,useNativeDriver:true})]).start(({finished})=>{ if(finished) setFilterOpen(false);}); };
   const filterPan = PanResponder.create({ onStartShouldSetPanResponder:()=>true, onMoveShouldSetPanResponder:(_,g)=>Math.abs(g.dy)>2, onPanResponderMove:(_,g)=>{ if(g.dy>0) filterDragY.setValue(g.dy); }, onPanResponderRelease:(_,g)=>{ if(g.dy>120||g.vy>1.2){ closeFilter(); return; } Animated.spring(filterDragY,{toValue:0,useNativeDriver:true,bounciness:0}).start(); }, onPanResponderTerminate:()=>Animated.spring(filterDragY,{toValue:0,useNativeDriver:true,bounciness:0}).start() });
-  const [month, setMonth] = useState("December 2026");
+  const [month, setMonth] = useState("All Months");
   const [monthOpen, setMonthOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<"Day" | "Range" | "Month" | "Year">("Day");
   const [selectedYear, setSelectedYear] = useState(2026);
@@ -113,7 +187,7 @@ export default function BudgetHistoryScreen() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
-      if (item.month !== month) return false;
+      if (month !== "All Months" && item.month !== month) return false;
       if (filter === "Add" && item.kind !== "add") return false;
       if (filter === "Minus" && item.kind !== "minus") return false;
       if (!["All", "Add", "Minus"].includes(filter) && item.category !== filter) return false;
@@ -196,10 +270,10 @@ export default function BudgetHistoryScreen() {
         </View>
 
         <View style={styles.monthSummaryRow}>
-          <Text style={styles.monthSummaryLabel}>{MONTH_OPTIONS[selectedMonthIndex].slice(0, 3)} {selectedYear}</Text>
+          <Text style={styles.monthSummaryLabel}>{month === "All Months" ? "All Months" : month}</Text>
           <View style={styles.monthSummaryTotals}>
-            <Text style={styles.totalAdd}>+P{totalAdd}</Text>
-            <Text style={styles.totalMinus}>-P{totalMinus}</Text>
+            <Text style={styles.totalAdd}>+₱{totalAdd.toLocaleString("en-PH")}</Text>
+            <Text style={styles.totalMinus}>-₱{totalMinus.toLocaleString("en-PH")}</Text>
           </View>
         </View>
         <View style={styles.monthSeparator} />
@@ -220,6 +294,11 @@ export default function BudgetHistoryScreen() {
           </View>
         ) : null}
 
+        {filtered.length === 0 ? (
+          <View style={{ paddingVertical: 28, alignItems: "center" }}>
+            <Text style={{ color: colors.textMuted, fontSize: 14, fontWeight: "500" }}>No budget entries yet.</Text>
+          </View>
+        ) : null}
         {grouped.map(([date, list]) => {
           const dayAdd = list.filter((i) => i.kind === "add").reduce((sum, i) => sum + i.amount, 0);
           const dayMinus = list.filter((i) => i.kind === "minus").reduce((sum, i) => sum + i.amount, 0);
@@ -228,8 +307,8 @@ export default function BudgetHistoryScreen() {
             <View style={styles.dateRow}>
               <Text style={styles.dateLabel}>{date}</Text>
               <View style={styles.dayTotals}>
-                <Text style={styles.dayTotalAdd}>+P{dayAdd}</Text>
-                <Text style={styles.dayTotalMinus}>-P{dayMinus}</Text>
+                <Text style={styles.dayTotalAdd}>+₱{dayAdd.toLocaleString("en-PH")}</Text>
+                <Text style={styles.dayTotalMinus}>-₱{dayMinus.toLocaleString("en-PH")}</Text>
               </View>
             </View>
             <View style={styles.dayGroupCard}>
@@ -256,28 +335,32 @@ export default function BudgetHistoryScreen() {
                     </View>
                     <Text style={styles.catName}>{item.category}</Text>
                     <Text style={[styles.amount, item.kind === "add" ? styles.amountAdd : styles.amountMinus]}>
-                      {item.kind === "add" ? "+" : "-"}P{item.amount}
+                      {item.kind === "add" ? "+" : "-"}₱{Number(item.amount).toLocaleString("en-PH")}
                     </Text>
                   </Pressable>
                   {expanded && !editMode ? (
                     <View style={styles.detailCardAttached}>
-                      {item.kind === "add" ? (
+                      <View style={styles.addedAtRow}>
+                        <Clock color={colors.textMuted} size={13} />
+                        <Text style={styles.addedAtText}>Added at {item.time}</Text>
+                      </View>
+                      {item.kind === "target" && item.was !== undefined && item.now !== undefined && item.was !== item.now ? (
                         <View style={styles.changeRowWrap}>
                           <View style={styles.changeCard}>
                             <Text style={styles.changeLabel}>Was</Text>
-                            <Text style={styles.wasText}>P{item.was ?? 0}</Text>
+                            <Text style={styles.wasText}>₱{Number(item.was).toLocaleString("en-PH")}</Text>
                           </View>
                           <View style={styles.changeCard}>
                             <Text style={styles.changeLabel}>Now</Text>
-                            <Text style={styles.nowText}>P{item.now ?? 0}</Text>
+                            <Text style={styles.nowText}>₱{Number(item.now).toLocaleString("en-PH")}</Text>
                           </View>
                         </View>
-                      ) : (
+                      ) : item.kind === "add" || item.kind === "minus" ? (
                         <View style={styles.leftCard}>
-                          <Text style={styles.changeLabel}>Left after -P{item.amount}</Text>
-                          <Text style={styles.nowText}>P{item.leftAfter ?? 0}</Text>
+                          <Text style={styles.changeLabel}>Left After</Text>
+                          <Text style={styles.nowText}>{(Number(item.leftAfter ?? 0) < 0 ? "-₱" : "₱") + Math.abs(Number(item.leftAfter ?? 0)).toLocaleString("en-PH")}</Text>
                         </View>
-                      )}
+                      ) : null}
                       <View style={styles.detailActions}>
                         <Pressable style={styles.entryActionBtn}>
                           <Pencil color={colors.primary} size={14} />
@@ -419,8 +502,8 @@ export default function BudgetHistoryScreen() {
             ) : null}
 
             <View style={styles.pickerActions}>
-              <Pressable style={styles.textActionBtn} onPress={() => { setSelectedYear(2026); setSelectedMonthIndex(11); setSelectedDay(5); setMonth("December 2026"); setMonthOpen(false); }}>
-                <Text style={styles.todayBtnText}>Today</Text>
+              <Pressable style={styles.textActionBtn} onPress={() => { setMonth("All Months"); setMonthOpen(false); }}>
+                <Text style={styles.todayBtnText}>All Months</Text>
               </Pressable>
               <Pressable style={styles.textActionBtn} onPress={() => setMonthOpen(false)}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -436,7 +519,7 @@ export default function BudgetHistoryScreen() {
 function createStyles(colors: AppColors) {
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
   backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   title: { flex: 1, fontSize: 24, fontWeight: "800", color: colors.text },
   headerActions: { flexDirection: "row", gap: 8 },
@@ -477,6 +560,8 @@ function createStyles(colors: AppColors) {
   amountAdd: { color: "#22A06A" },
   amountMinus: { color: "#DC4A4A" },
   detailCardAttached: { backgroundColor: colors.white, borderTopWidth: 0, borderBottomWidth: 1, borderColor: colors.border, padding: 10 },
+  addedAtRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 },
+  addedAtText: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   changeRowWrap: { flexDirection: "row", gap: 10 },
   changeCard: { flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10 },
   changeLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "600", marginBottom: 2 },

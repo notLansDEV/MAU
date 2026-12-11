@@ -17,9 +17,11 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getDishById } from "@/data/dishes";
+import { getHiddenBuiltinDishIds } from "@/features/dishes/builtinDishStore";
 import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
-import { mapDishRowToDish } from "@/data/dishMapper";
+import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
+import { listStockItems } from "@/db/repo";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { eq } from "drizzle-orm";
 
@@ -29,41 +31,76 @@ export default function DishDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const staticDish = useMemo(() => getDishById(typeof id === "string" ? id : ""), [id]);
+  const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
+  const [pantryNames, setPantryNames] = useState<Set<string>>(new Set());
+  const staticDish = useMemo(() => {
+    const dish = getDishById(typeof id === "string" ? id : "");
+    if (!dish) return undefined;
+    if (hiddenBuiltinIds.includes(dish.id)) return undefined;
+    return applyPantryToDish(dish, pantryNames);
+  }, [id, hiddenBuiltinIds, pantryNames]);
   const [dbDish, setDbDish] = useState(staticDish);
   const [loadingDish, setLoadingDish] = useState(!staticDish);
+  const [dishSource, setDishSource] = useState<"builtin" | "custom" | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("Ingredients");
   const [servings, setServings] = useState(staticDish?.servings ?? 1);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (staticDish) { setDbDish(staticDish); setServings(staticDish.servings ?? 1); setLoadingDish(false); return; }
+    let cancelled = false;
     (async () => {
-      if (typeof id !== "string") { setLoadingDish(false); return; }
       try {
+        const [hidden, stockRows] = await Promise.all([getHiddenBuiltinDishIds(), listStockItems()]);
+        if (cancelled) return;
+        const pantry = new Set(stockRows.filter((s) => s.status !== "Out of Stock").map((s) => s.name));
+        setHiddenBuiltinIds(hidden);
+        setPantryNames(pantry);
+
+        if (typeof id !== "string") { setLoadingDish(false); return; }
+        const base = getDishById(id);
+        if (base) {
+          if (hidden.includes(base.id)) {
+            setDbDish(undefined);
+            setDishSource(null);
+          } else {
+            const mapped = applyPantryToDish(base, pantry);
+            setDbDish(mapped);
+            setDishSource("builtin");
+            setServings(mapped.servings ?? 1);
+          }
+          setLoadingDish(false);
+          return;
+        }
+
         const rows = await db.select().from(dishes).where(eq(dishes.id, id)).limit(1);
-        if (rows[0]) {
-          const mapped = mapDishRowToDish(rows[0]);
+        if (rows[0] && !cancelled) {
+          const mapped = mapDishRowToDish(rows[0], pantry);
           setDbDish(mapped);
+          setDishSource("custom");
           setServings(mapped.servings ?? 1);
         }
       } catch (e) {
         console.warn("Failed to load dish", e);
       } finally {
-        setLoadingDish(false);
+        if (!cancelled) setLoadingDish(false);
       }
     })();
-  }, [id, staticDish]);
+    return () => { cancelled = true; };
+  }, [id]);
 
   const dish = dbDish;
 
   if (loadingDish) {
     return (
       <SafeAreaView style={styles.safeArea} edges={["top"]}>
-        <View style={styles.container}>
+        <View style={styles.navBar}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
             <ChevronLeft color={colors.text} size={24} />
           </Pressable>
+          <Text style={styles.navTitle} numberOfLines={1}>Dish</Text>
+          <View style={styles.backButton} />
+        </View>
+        <View style={styles.container}>
           <Text style={styles.notFound}>Loading dish...</Text>
         </View>
       </SafeAreaView>
@@ -73,10 +110,14 @@ export default function DishDetailScreen() {
   if (!dish) {
     return (
       <SafeAreaView style={styles.safeArea} edges={["top"]}>
-        <View style={styles.container}>
+        <View style={styles.navBar}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
             <ChevronLeft color={colors.text} size={24} />
           </Pressable>
+          <Text style={styles.navTitle} numberOfLines={1}>Dish</Text>
+          <View style={styles.backButton} />
+        </View>
+        <View style={styles.container}>
           <Text style={styles.notFound}>Dish not found.</Text>
         </View>
       </SafeAreaView>
@@ -102,7 +143,13 @@ export default function DishDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Edit ${dish.title}`}
           style={styles.backButton}
-          onPress={() => router.push("/(tabs)/create")}
+          onPress={() => {
+            if (dishSource === "custom") {
+              router.push({ pathname: "/(tabs)/create", params: { editDishId: dish.id, returnTo: "/(tabs)/" } } as any);
+            } else {
+              router.push({ pathname: "/(tabs)/create", params: { templateDishId: dish.id, returnTo: "/(tabs)/" } } as any);
+            }
+          }}
         >
           <Pencil color={colors.primary} size={20} />
         </Pressable>
@@ -277,6 +324,8 @@ function createStyles(colors: AppColors) {
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   backButton: {
     width: 40,

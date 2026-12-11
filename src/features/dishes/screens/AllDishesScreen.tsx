@@ -18,6 +18,7 @@ import { type AppColors } from "@/constants/colors";
 import { CATEGORIES, DISHES, type Dish } from "@/data/dishes";
 import { mapDishRowToDish } from "@/data/dishMapper";
 import { deleteDish, listDishes } from "@/db/repo";
+import { getHiddenBuiltinDishIds, hideBuiltinDish } from "@/features/dishes/builtinDishStore";
 import { useTheme } from "@/theme/ThemeProvider";
 import { toast } from "sonner-native";
 
@@ -32,15 +33,18 @@ export default function AllDishesScreen() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<(typeof FILTERS)[number]>("All");
   const [customDishes, setCustomDishes] = useState<DishListItem[]>([]);
+  const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<DishListItem | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const rows = await listDishes();
+      const [rows, hiddenIds] = await Promise.all([listDishes(), getHiddenBuiltinDishIds()]);
       setCustomDishes(rows.map((row) => ({ ...mapDishRowToDish(row), source: "custom" as const })));
+      setHiddenBuiltinIds(hiddenIds);
     } catch (e) {
       console.warn("Failed to load dishes", e);
       setCustomDishes([]);
+      setHiddenBuiltinIds([]);
     }
   }, []);
 
@@ -49,9 +53,11 @@ export default function AllDishesScreen() {
   const allItems = useMemo<DishListItem[]>(
     () => [
       ...customDishes,
-      ...DISHES.map((dish) => ({ ...dish, source: "built-in" as const })),
+      ...DISHES
+        .filter((dish) => !hiddenBuiltinIds.includes(dish.id))
+        .map((dish) => ({ ...dish, source: "built-in" as const })),
     ],
-    [customDishes],
+    [customDishes, hiddenBuiltinIds],
   );
 
   const filtered = useMemo(() => {
@@ -73,10 +79,6 @@ export default function AllDishesScreen() {
   }, [allItems, search, category]);
 
   const handleDelete = (dish: DishListItem) => {
-    if (dish.source !== "custom") {
-      toast.error("Built-in dishes can’t be deleted");
-      return;
-    }
     setPendingDelete(dish);
   };
 
@@ -85,7 +87,11 @@ export default function AllDishesScreen() {
     const dish = pendingDelete;
     setPendingDelete(null);
     try {
-      await deleteDish(dish.id);
+      if (dish.source === "custom") {
+        await deleteDish(dish.id);
+      } else {
+        await hideBuiltinDish(dish.id);
+      }
       await load();
       toast.success("Dish deleted");
     } catch (e) {
@@ -95,11 +101,11 @@ export default function AllDishesScreen() {
   };
 
   const handleEdit = (dish: DishListItem) => {
-    if (dish.source !== "custom") {
-      toast.error("Built-in dishes can’t be edited");
+    if (dish.source === "custom") {
+      router.push({ pathname: "/(tabs)/create", params: { editDishId: dish.id, returnTo: "/settings/all-dishes" } } as any);
       return;
     }
-    router.push({ pathname: "/(tabs)/create", params: { editDishId: dish.id } } as any);
+    router.push({ pathname: "/(tabs)/create", params: { templateDishId: dish.id, returnTo: "/settings/all-dishes" } } as any);
   };
 
   return (
@@ -183,51 +189,40 @@ export default function AllDishesScreen() {
                   contentFit="cover"
                 />
                 <View style={styles.cardBody}>
-                  <View style={styles.cardTopRow}>
+                  <View style={styles.cardInfo}>
                     <Text style={styles.dishName} numberOfLines={1}>{dish.title}</Text>
-                    <View style={[styles.badge, dish.source === "custom" ? styles.badgeCustom : styles.badgeBuiltIn]}>
-                      <Text style={[styles.badgeText, dish.source === "custom" ? styles.badgeTextCustom : styles.badgeTextBuiltIn]}>
-                        {dish.source === "custom" ? "Custom" : "Built-in"}
+                    <View style={styles.metaRow}>
+                      <Clock color={colors.textMuted} size={13} />
+                      <Text style={styles.metaText}>
+                        {totalMins > 0 ? `${totalMins} mins` : "Time not set"} · ₱{dish.price || 0}
                       </Text>
                     </View>
-                  </View>
-
-                  <View style={styles.metaRow}>
-                    <Clock color={colors.textMuted} size={14} />
-                    <Text style={styles.metaText}>
-                      {totalMins > 0 ? `${totalMins} mins` : "Time not set"}
-                      {dish.prepMinutes || dish.minutes
-                        ? ` · Prep ${dish.prepMinutes || 0} + Cook ${dish.minutes || 0}`
-                        : ""}
-                    </Text>
                   </View>
 
                   <View style={styles.actions}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Edit ${dish.title}`}
-                      style={[styles.actionButton, dish.source !== "custom" && styles.actionButtonDisabled]}
+                      style={styles.iconActionButton}
                       onPress={(e) => {
                         e.stopPropagation();
                         handleEdit(dish);
                       }}
                       hitSlop={6}
                     >
-                      <Pencil color={dish.source === "custom" ? colors.primary : colors.textMuted} size={16} />
-                      <Text style={[styles.actionText, dish.source !== "custom" && styles.actionTextDisabled]}>Edit</Text>
+                      <Pencil color={colors.primary} size={18} />
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Delete ${dish.title}`}
-                      style={[styles.actionButton, styles.deleteButton, dish.source !== "custom" && styles.actionButtonDisabled]}
+                      style={[styles.iconActionButton, styles.deleteIconButton]}
                       onPress={(e) => {
                         e.stopPropagation();
                         handleDelete(dish);
                       }}
                       hitSlop={6}
                     >
-                      <Trash2 color={dish.source === "custom" ? "#DC4A4A" : colors.textMuted} size={16} />
-                      <Text style={[styles.actionText, styles.deleteText, dish.source !== "custom" && styles.actionTextDisabled]}>Delete</Text>
+                      <Trash2 color="#DC4A4A" size={18} />
                     </Pressable>
                   </View>
                 </View>
@@ -278,6 +273,9 @@ function createStyles(colors: AppColors) {
       gap: 12,
       paddingHorizontal: 16,
       paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      marginBottom: 14,
     },
     backButton: {
       width: 40,
@@ -326,42 +324,29 @@ function createStyles(colors: AppColors) {
       borderRadius: 18,
       overflow: "hidden",
       flexDirection: "row",
-      minHeight: 128,
+      minHeight: 110,
     },
-    cover: { width: 118, height: "100%", minHeight: 128, backgroundColor: colors.border },
-    cardBody: { flex: 1, padding: 12, justifyContent: "space-between" },
-    cardTopRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-    dishName: { flex: 1, fontSize: 16, fontWeight: "800", color: colors.text },
-    badge: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 999,
-      borderWidth: 1,
-    },
-    badgeBuiltIn: { backgroundColor: colors.surface, borderColor: colors.border },
-    badgeCustom: { backgroundColor: colors.surface, borderColor: colors.primary },
-    badgeText: { fontSize: 10, fontWeight: "800" },
-    badgeTextBuiltIn: { color: colors.textMuted },
-    badgeTextCustom: { color: colors.primary },
-    metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
-    metaText: { flex: 1, fontSize: 12, color: colors.textMuted, fontWeight: "500" },
-    actions: { flexDirection: "row", gap: 8, marginTop: 12 },
-    actionButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-      borderRadius: 10,
+    cover: { width: 110, height: "100%", minHeight: 110, backgroundColor: colors.border },
+    cardBody: { flex: 1, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 },
+    cardInfo: { flex: 1, justifyContent: "center" },
+    dishName: { fontSize: 16, fontWeight: "800", color: colors.text },
+    metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+    metaText: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
+    actions: { flexDirection: "row", gap: 8, alignItems: "center" },
+    iconActionButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
-    deleteButton: {},
-    actionButtonDisabled: { opacity: 0.55 },
-    actionText: { fontSize: 12, fontWeight: "700", color: colors.primary },
-    deleteText: { color: "#DC4A4A" },
-    actionTextDisabled: { color: colors.textMuted },
+    deleteIconButton: {
+      borderColor: "#F1D0D0",
+      backgroundColor: "#FFF7F7",
+    },
     emptyState: {
       alignItems: "center",
       justifyContent: "center",

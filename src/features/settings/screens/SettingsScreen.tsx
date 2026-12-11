@@ -1180,6 +1180,8 @@ function createStyles(colors: AppColors) {
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   backButton: {
     width: 40,

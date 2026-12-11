@@ -20,9 +20,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { CATEGORIES, DISHES, type Category, type Dish } from "@/data/dishes";
+import { getHiddenBuiltinDishIds } from "@/features/dishes/builtinDishStore";
 import { entriesStore } from "@/features/budget/entriesStore";
-import { listDishes } from "@/db/repo";
-import { mapDishRowToDish } from "@/data/dishMapper";
+import { listDishes, listStockItems } from "@/db/repo";
+import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 
 // Dish data is shared from @/data/dishes
@@ -31,7 +32,13 @@ export default function DiscoverScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
-  const allDishes = useMemo(() => [...dbDishes, ...DISHES], [dbDishes]);
+  const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
+  const [pantryNames, setPantryNames] = useState<Set<string>>(new Set());
+  const visibleBuiltinDishes = useMemo(
+    () => DISHES.filter((d) => !hiddenBuiltinIds.includes(d.id)).map((d) => applyPantryToDish(d, pantryNames)),
+    [hiddenBuiltinIds, pantryNames],
+  );
+  const allDishes = useMemo(() => [...dbDishes, ...visibleBuiltinDishes], [dbDishes, visibleBuiltinDishes]);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<Category>("All Ulam");
   const [featuredDish, setFeaturedDish] = useState<Dish>(DISHES[0]);
@@ -40,12 +47,23 @@ export default function DiscoverScreen() {
 
   const loadDishes = useCallback(async () => {
     try {
-      const rows = await listDishes();
-      const mapped = rows.map((r) => mapDishRowToDish(r));
+      const [rows, hiddenIds, stockRows] = await Promise.all([listDishes(), getHiddenBuiltinDishIds(), listStockItems()]);
+      const pantryNames = new Set(stockRows.filter((s) => s.status !== "Out of Stock").map((s) => s.name));
+      setPantryNames(pantryNames);
+      const mapped = rows.map((r) => mapDishRowToDish(r, pantryNames));
       setDbDishes(mapped);
-      if (mapped[0]) {
-        setFeaturedDish((prev) => (prev?.id === DISHES[0].id ? mapped[0] : prev));
-        setRandomPick((prev) => (prev?.id === DISHES[0].id ? mapped[0] : prev));
+      setHiddenBuiltinIds(hiddenIds);
+      const visibleBuiltins = DISHES.filter((d) => !hiddenIds.includes(d.id)).map((d) => applyPantryToDish(d, pantryNames));
+      const first = mapped[0] ?? visibleBuiltins[0];
+      if (first) {
+        setFeaturedDish((prev) => {
+          const next = [...mapped, ...visibleBuiltins].find((d) => d.id === prev?.id);
+          return next ?? first;
+        });
+        setRandomPick((prev) => {
+          const next = [...mapped, ...visibleBuiltins].find((d) => d.id === prev?.id);
+          return next ?? first;
+        });
       }
     } catch (e) {
       console.warn("Failed to load dishes", e);
@@ -427,6 +445,11 @@ function createStyles(colors: AppColors) {
     paddingTop: 12,
     paddingBottom: 16,
     gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    marginBottom: 14,
   },
   brand: {
     flexShrink: 1,
