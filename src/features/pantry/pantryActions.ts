@@ -63,9 +63,10 @@ export async function deductPantryForIngredients(ingredients: Ingredient[]) {
 export async function syncMissingIngredientsToPalengke(
   ingredients: Ingredient[],
   dishTitle: string,
+  options?: { force?: boolean },
 ) {
   const settings = await loadSettings();
-  if (!settings.autoSyncPalengke) {
+  if (!settings.autoSyncPalengke && !options?.force) {
     return { added: 0, skipped: "disabled" as const };
   }
 

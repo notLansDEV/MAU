@@ -11,6 +11,11 @@ export type Ingredient = {
   inStock: boolean;
 };
 
+export type DishStep = {
+  text: string;
+  durationMinutes?: number;
+};
+
 export type Dish = {
   id: string;
   title: string;
@@ -25,7 +30,7 @@ export type Dish = {
   pantryHave: number;
   pantryTotal: number;
   ingredients: Ingredient[];
-  steps: string[];
+  steps: DishStep[];
 };
 
 export const CATEGORIES: Category[] = ["All Ulam", "Swak P150", "Pantry Match"];
@@ -54,10 +59,10 @@ export const DISHES: Dish[] = [
       { id: "1-6", name: "Bay Leaves", amount: "2 g", pieces: "3 pcs", price: 5, inStock: true },
     ],
     steps: [
-      "Combine chicken, soy sauce, garlic, peppercorns, and bay leaves in a bowl. Marinate for 10 minutes.",
-      "Transfer to a pot and simmer over medium heat until the chicken starts to tenderize.",
-      "Pour in vinegar, let it boil uncovered for a few minutes, then cover and simmer.",
-      "Reduce sauce until slightly thick, then serve hot with rice.",
+      { text: "Combine chicken, soy sauce, garlic, peppercorns, and bay leaves in a bowl. Marinate for 10 minutes.", durationMinutes: 10 },
+      { text: "Transfer to a pot and simmer over medium heat until the chicken starts to tenderize.", durationMinutes: 15 },
+      { text: "Pour in vinegar, let it boil uncovered for a few minutes, then cover and simmer.", durationMinutes: 10 },
+      { text: "Reduce sauce until slightly thick, then serve hot with rice.", durationMinutes: 5 },
     ],
   },
   {
@@ -84,10 +89,10 @@ export const DISHES: Dish[] = [
       { id: "2-7", name: "Fish Sauce", amount: "2 tbsp", price: 5, inStock: false },
     ],
     steps: [
-      "Boil mung beans until soft and tender.",
-      "Saute garlic, onion, and tomato in a pot.",
-      "Add pork bits and cooked mung beans, then pour in water or broth.",
-      "Season with fish sauce and add malunggay leaves before serving.",
+      { text: "Boil mung beans until soft and tender.", durationMinutes: 25 },
+      { text: "Saute garlic, onion, and tomato in a pot.", durationMinutes: 5 },
+      { text: "Add pork bits and cooked mung beans, then pour in water or broth.", durationMinutes: 8 },
+      { text: "Season with fish sauce and add malunggay leaves before serving.", durationMinutes: 2 },
     ],
   },
   {
@@ -113,10 +118,10 @@ export const DISHES: Dish[] = [
       { id: "3-6", name: "Chili", amount: "10 g", pieces: "2 pcs", price: 2, inStock: true },
     ],
     steps: [
-      "Fry tofu until golden and crispy, then set aside.",
-      "Boil and slice pork belly into bite-sized pieces.",
-      "Mix soy sauce, vinegar, onion, and chili for the dipping sauce.",
-      "Combine tofu and pork, then serve with sauce.",
+      { text: "Fry tofu until golden and crispy, then set aside.", durationMinutes: 10 },
+      { text: "Boil and slice pork belly into bite-sized pieces.", durationMinutes: 15 },
+      { text: "Mix soy sauce, vinegar, onion, and chili for the dipping sauce.", durationMinutes: 5 },
+      { text: "Combine tofu and pork, then serve with sauce.", durationMinutes: 2 },
     ],
   },
   {
@@ -144,10 +149,10 @@ export const DISHES: Dish[] = [
       { id: "4-8", name: "Tomato", amount: "80 g", pieces: "1 pc", price: 5, inStock: false },
     ],
     steps: [
-      "Saute garlic, onion, tomato, and pork in a pot.",
-      "Add shrimp paste and a small amount of water.",
-      "Layer in squash, eggplant, sitaw, okra, and ampalaya.",
-      "Cover and simmer until vegetables are tender but not mushy.",
+      { text: "Saute garlic, onion, tomato, and pork in a pot.", durationMinutes: 5 },
+      { text: "Add shrimp paste and a small amount of water.", durationMinutes: 2 },
+      { text: "Layer in squash, eggplant, sitaw, okra, and ampalaya.", durationMinutes: 3 },
+      { text: "Cover and simmer until vegetables are tender but not mushy.", durationMinutes: 12 },
     ],
   },
   {
@@ -171,10 +176,10 @@ export const DISHES: Dish[] = [
       { id: "5-4", name: "Cooking Oil", amount: "250 ml", price: 5, inStock: true },
     ],
     steps: [
-      "Slice bananas and coat with brown sugar.",
-      "Wrap bananas in lumpia wrappers.",
-      "Fry until golden and caramelized.",
-      "Drain excess oil and serve warm.",
+      { text: "Slice bananas and coat with brown sugar.", durationMinutes: 3 },
+      { text: "Wrap bananas in lumpia wrappers.", durationMinutes: 5 },
+      { text: "Fry until golden and caramelized.", durationMinutes: 8 },
+      { text: "Drain excess oil and serve warm.", durationMinutes: 1 },
     ],
   },
 ];

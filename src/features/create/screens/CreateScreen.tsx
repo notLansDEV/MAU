@@ -1,4 +1,4 @@
-import { Camera, ImageIcon, Settings, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
+import { Camera, Check, Clock, ImageIcon, Settings, Minus, Plus, UtensilsCrossed, X } from "lucide-react-native";
 import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -42,6 +42,7 @@ type IngredientRow = {
 type StepRow = {
   id: string;
   description: string;
+  durationMinutes?: number | null;
 };
 
 const DEFAULT_CATEGORIES = ["Ulam", "Swak P150", "Pantry Match", "Breakfast", "Merienda"];
@@ -124,17 +125,21 @@ const swipeStyles = StyleSheet.create({
 function StepRowItem({
   index,
   description,
+  durationMinutes,
   onChange,
   onDelete,
   onMoveUp,
   onMoveDown,
+  onPressTime,
 }: {
   index: number;
   description: string;
+  durationMinutes?: number | null;
   onChange: (value: string) => void;
   onDelete: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  onPressTime: () => void;
 }) {
   const { colors } = useTheme();
   const stepRowStyles = useMemo(() => createStepRowStyles(colors), [colors]);
@@ -212,6 +217,8 @@ function StepRowItem({
     [dragY, onMoveDown, onMoveUp],
   );
 
+  const hasDuration = typeof durationMinutes === "number" && durationMinutes > 0;
+
   return (
     <View style={{ marginBottom: 10, zIndex: dragging ? 10 : 0 }}>
       <View style={swipeStyles.deleteBg}>
@@ -228,14 +235,27 @@ function StepRowItem({
           <View style={stepRowStyles.stepCount} {...reorderResponder.panHandlers}>
             <Text style={stepRowStyles.stepCountText}>{index + 1}</Text>
           </View>
-          <TextInput
-            value={description}
-            onChangeText={onChange}
-            placeholder="Step description"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            style={[stepRowStyles.input, stepRowStyles.stepInput]}
-          />
+          <View style={stepRowStyles.stepMain}>
+            <TextInput
+              value={description}
+              onChangeText={onChange}
+              placeholder="Step description"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              style={[stepRowStyles.input, stepRowStyles.stepInput]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={hasDuration ? `Step time ${durationMinutes} minutes. Tap to edit` : "Set step time"}
+              style={[stepRowStyles.timeButton, hasDuration && stepRowStyles.timeButtonActive]}
+              onPress={onPressTime}
+            >
+              <Clock color={hasDuration ? colors.primary : colors.textMuted} size={14} />
+              <Text style={[stepRowStyles.timeButtonText, hasDuration && stepRowStyles.timeButtonTextActive]}>
+                {hasDuration ? `${durationMinutes} min` : "Set time"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </Animated.View>
     </View>
@@ -256,6 +276,10 @@ function createStepRowStyles(colors: AppColors) {
       marginTop: 6,
     },
     stepCountText: { color: colors.white, fontSize: 13, fontWeight: "700" },
+    stepMain: {
+      flex: 1,
+      gap: 8,
+    },
     input: {
       backgroundColor: colors.white,
       borderWidth: 1,
@@ -266,7 +290,32 @@ function createStepRowStyles(colors: AppColors) {
       fontSize: 14,
       color: colors.text,
     },
-    stepInput: { flex: 1, minHeight: 46, textAlignVertical: "top" },
+    stepInput: { minHeight: 46, textAlignVertical: "top" },
+    timeButton: {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.white,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    timeButtonActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.surface,
+    },
+    timeButtonText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    timeButtonTextActive: {
+      color: colors.primary,
+      fontWeight: "700",
+    },
   });
 }
 
@@ -324,7 +373,11 @@ export default function CreateScreen() {
   const [ingredients, setIngredients] = useState<IngredientRow[]>([
     { id: makeId(), portion: "", name: "", price: "" },
   ]);
-  const [steps, setSteps] = useState<StepRow[]>([{ id: makeId(), description: "" }]);
+  const [steps, setSteps] = useState<StepRow[]>([{ id: makeId(), description: "", durationMinutes: null }]);
+  const [stepDurationModalVisible, setStepDurationModalVisible] = useState(false);
+  const [editingStepId, setEditingStepId] = useState<string | null>(null);
+  const [stepDurationValue, setStepDurationValue] = useState(10);
+  const STEP_DURATION_PRESETS = [2, 5, 10, 15, 20, 30, 45, 60];
   const [quantityModalVisible, setQuantityModalVisible] = useState(false);
   const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
   const [quantityAmount, setQuantityAmount] = useState("1");
@@ -343,6 +396,16 @@ export default function CreateScreen() {
         outputRange: [700, 0],
       }),
     [quantityAnim],
+  );
+  const stepDurationAnim = useMemo(() => new Animated.Value(0), []);
+  const stepDurationDragY = useMemo(() => new Animated.Value(0), []);
+  const stepDurationTranslate = useMemo(
+    () =>
+      stepDurationAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [700, 0],
+      }),
+    [stepDurationAnim],
   );
 
   const toggleCategory = (category: string) => {
@@ -454,8 +517,15 @@ export default function CreateScreen() {
     );
     setSteps(
       dish.steps.length
-        ? dish.steps.map((s) => ({ id: makeId(), description: s }))
-        : [{ id: makeId(), description: "" }],
+        ? dish.steps.map((s) => ({
+            id: makeId(),
+            description: typeof s === "string" ? s : (s?.text ?? ""),
+            durationMinutes:
+              typeof s === "object" && s && typeof (s as any).durationMinutes === "number"
+                ? Math.max(1, Math.round((s as any).durationMinutes))
+                : null,
+          }))
+        : [{ id: makeId(), description: "", durationMinutes: null }],
     );
     router.setParams({ templateDishId: undefined } as any);
   }, [templateDishId]);
@@ -507,7 +577,20 @@ export default function CreateScreen() {
         try {
           const st = JSON.parse(row.stepsJson || "[]");
           if (Array.isArray(st) && st.length) {
-            setSteps(st.map((s: any) => ({ id: makeId(), description: String(s ?? "") })));
+            setSteps(
+              st.map((s: any) => {
+                if (typeof s === "string") {
+                  return { id: makeId(), description: s, durationMinutes: null as number | null };
+                }
+                const description = String(s?.text ?? s?.description ?? "");
+                const durationRaw = s?.durationMinutes ?? s?.duration ?? s?.minutes;
+                const durationMinutes =
+                  typeof durationRaw === "number" && Number.isFinite(durationRaw) && durationRaw > 0
+                    ? Math.max(1, Math.round(durationRaw))
+                    : null;
+                return { id: makeId(), description, durationMinutes };
+              }),
+            );
           }
         } catch {}
         // Clear param so normal Create tab use doesn't stay in edit mode.
@@ -547,7 +630,17 @@ export default function CreateScreen() {
             .filter((i) => i.name || i.portion || i.price > 0),
         ),
         stepsJson: JSON.stringify(
-          steps.map((s) => s.description.trim()).filter(Boolean),
+          steps
+            .map((s) => {
+              const text = s.description.trim();
+              if (!text) return null;
+              const durationMinutes =
+                typeof s.durationMinutes === "number" && Number.isFinite(s.durationMinutes) && s.durationMinutes > 0
+                  ? Math.round(s.durationMinutes)
+                  : undefined;
+              return durationMinutes ? { text, durationMinutes } : { text };
+            })
+            .filter(Boolean),
         ),
         updatedAt: now,
       };
@@ -582,7 +675,7 @@ export default function CreateScreen() {
         setPrepTime("");
         setCookTime("");
         setIngredients([{ id: makeId(), portion: "", name: "", price: "" }]);
-        setSteps([{ id: makeId(), description: "" }]);
+        setSteps([{ id: makeId(), description: "", durationMinutes: null }]);
         toast.success("Dish saved locally");
       }
     } catch (e) {
@@ -608,7 +701,7 @@ export default function CreateScreen() {
   };
 
   const addStep = () => {
-    setSteps((current) => [...current, { id: makeId(), description: "" }]);
+    setSteps((current) => [...current, { id: makeId(), description: "", durationMinutes: null }]);
   };
 
   const updateStep = (id: string, value: string) => {
@@ -631,6 +724,73 @@ export default function CreateScreen() {
       next.splice(nextIndex, 0, item);
       return next;
     });
+  };
+
+  const openStepDurationModal = (step: StepRow) => {
+    setEditingStepId(step.id);
+    const initial =
+      typeof step.durationMinutes === "number" && step.durationMinutes > 0
+        ? Math.max(1, Math.round(step.durationMinutes))
+        : 10;
+    setStepDurationValue(initial);
+    setStepDurationModalVisible(true);
+    stepDurationAnim.setValue(0);
+    stepDurationDragY.setValue(0);
+    Animated.timing(stepDurationAnim, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeStepDurationModal = () => {
+    Animated.parallel([
+      Animated.timing(stepDurationAnim, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(stepDurationDragY, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setStepDurationModalVisible(false);
+        setEditingStepId(null);
+      }
+    });
+  };
+
+  const adjustStepDuration = (delta: number) => {
+    setStepDurationValue((value) => Math.max(1, Math.min(999, value + delta)));
+  };
+
+  const saveStepDuration = () => {
+    if (!editingStepId) {
+      closeStepDurationModal();
+      return;
+    }
+    setSteps((current) =>
+      current.map((item) =>
+        item.id === editingStepId ? { ...item, durationMinutes: Math.max(1, Math.round(stepDurationValue)) } : item,
+      ),
+    );
+    closeStepDurationModal();
+  };
+
+  const clearStepDuration = () => {
+    if (!editingStepId) {
+      closeStepDurationModal();
+      return;
+    }
+    setSteps((current) =>
+      current.map((item) => (item.id === editingStepId ? { ...item, durationMinutes: null } : item)),
+    );
+    closeStepDurationModal();
   };
 
   const editingIngredient = ingredients.find((item) => item.id === editingIngredientId);
@@ -784,6 +944,45 @@ export default function CreateScreen() {
         },
       }),
     [quantityDragY],
+  );
+
+  const stepDurationPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          gestureState.dy > 6 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+        onPanResponderMove: (_, gestureState) => {
+          if (gestureState.dy > 0) stepDurationDragY.setValue(gestureState.dy);
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (gestureState.dy > 120 || gestureState.vy > 1.2) {
+            Animated.timing(stepDurationDragY, {
+              toValue: 700,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => {
+              stepDurationDragY.setValue(0);
+              stepDurationAnim.setValue(0);
+              setStepDurationModalVisible(false);
+              setEditingStepId(null);
+            });
+            return;
+          }
+          Animated.spring(stepDurationDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(stepDurationDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [stepDurationAnim, stepDurationDragY],
   );
 
   const canSave = useMemo(() => {
@@ -1060,10 +1259,12 @@ export default function CreateScreen() {
                   key={step.id}
                   index={index}
                   description={step.description}
+                  durationMinutes={step.durationMinutes}
                   onChange={(value) => updateStep(step.id, value)}
                   onDelete={() => deleteStep(step.id)}
                   onMoveUp={() => moveStep(step.id, -1)}
                   onMoveDown={() => moveStep(step.id, 1)}
+                  onPressTime={() => openStepDurationModal(step)}
                 />
               ))
             )}
@@ -1118,6 +1319,105 @@ export default function CreateScreen() {
               </Pressable>
             </View>
           </View>
+        </View>
+      ) : null}
+
+      {stepDurationModalVisible ? (
+        <View style={styles.sheetOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={closeStepDurationModal} />
+          <Animated.View
+            style={[
+              styles.quantitySheet,
+              styles.stepDurationSheet,
+              { transform: [{ translateY: stepDurationTranslate }, { translateY: stepDurationDragY }] },
+            ]}
+          >
+            <View style={styles.dragHandleArea} {...stepDurationPanResponder.panHandlers}>
+              <View style={styles.dragHandle} />
+            </View>
+
+            <View style={styles.quantityHeader} {...stepDurationPanResponder.panHandlers}>
+              <View style={styles.quantityHeaderText}>
+                <Text style={styles.modalTitle}>Set Step Duration</Text>
+                <Text style={styles.quantityDescription}>Choose how long this step takes.</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close step duration modal"
+                style={styles.closeButton}
+                onPress={closeStepDurationModal}
+              >
+                <X color={colors.text} size={20} />
+              </Pressable>
+            </View>
+
+            <View style={styles.durationCounterRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Decrease duration"
+                style={styles.durationStepperButton}
+                onPress={() => adjustStepDuration(-1)}
+              >
+                <Minus color={colors.primary} size={20} />
+              </Pressable>
+              <View style={styles.durationValueWrap}>
+                <Text style={styles.durationValueText}>{stepDurationValue} min</Text>
+                <Text style={styles.durationValueHint}>Step timer</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Increase duration"
+                style={styles.durationStepperButton}
+                onPress={() => adjustStepDuration(1)}
+              >
+                <Plus color={colors.primary} size={20} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.durationPresetsLabel}>Quick presets</Text>
+            <View style={styles.durationPresetsWrap}>
+              {STEP_DURATION_PRESETS.map((preset) => {
+                const active = preset === stepDurationValue;
+                const label = preset === 2 ? "2 min" : preset === 5 ? "5 mins" : String(preset);
+                return (
+                  <Pressable
+                    key={preset}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Set ${preset} minutes`}
+                    style={[styles.durationPresetPill, active && styles.durationPresetPillActive]}
+                    onPress={() => setStepDurationValue(preset)}
+                  >
+                    <Text style={[styles.durationPresetText, active && styles.durationPresetTextActive]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.stepDurationActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Set step time"
+                style={styles.stepDurationConfirmButton}
+                onPress={saveStepDuration}
+              >
+                <View style={styles.primaryButtonInner}>
+                  <Check color={colors.white} size={18} />
+                  <Text style={styles.modalAddText}>Set Step Time</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear step time"
+                style={styles.clearDurationButton}
+                onPress={clearStepDuration}
+              >
+                <Text style={styles.clearDurationText}>Clear time</Text>
+              </Pressable>
+            </View>
+          </Animated.View>
         </View>
       ) : null}
 
@@ -1634,6 +1934,104 @@ function createStyles(colors: AppColors) {
     justifyContent: "center",
   },
   modalAddText: { fontSize: 15, fontWeight: "700", color: colors.white },
+  stepDurationSheet: {
+    gap: 14,
+    paddingBottom: 24,
+  },
+  stepDurationActions: {
+    gap: 10,
+    marginTop: 4,
+  },
+  durationCounterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 14,
+  },
+  durationStepperButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  durationValueWrap: {
+    flex: 1,
+    alignItems: "center",
+  },
+  durationValueText: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  durationValueHint: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  durationPresetsLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+    marginBottom: -4,
+  },
+  durationPresetsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  durationPresetPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  durationPresetPillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  durationPresetText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  durationPresetTextActive: {
+    color: colors.white,
+  },
+  stepDurationConfirmButton: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryButtonInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  clearDurationButton: {
+    alignSelf: "center",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  clearDurationText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textMuted,
+    textDecorationLine: "underline",
+  },
   confirmText: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   deleteConfirmButton: {
     flex: 1,

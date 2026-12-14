@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { toast } from "sonner-native";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -23,6 +24,7 @@ import { dishes } from "@/db/schema";
 import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
 import { listStockItems } from "@/db/repo";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { syncMissingIngredientsToPalengke } from "@/features/pantry/pantryActions";
 import { eq } from "drizzle-orm";
 
 type DetailTab = "Ingredients" | "Steps";
@@ -89,6 +91,30 @@ export default function DishDetailScreen() {
   }, [id]);
 
   const dish = dbDish;
+  const missingIngredients = useMemo(
+    () => (dish?.ingredients ?? []).filter((i) => !i.inStock),
+    [dish?.ingredients],
+  );
+  const canCook = !!dish && missingIngredients.length === 0;
+
+  const handleAddMissingToPalengke = async () => {
+    if (!dish) return;
+    if (missingIngredients.length === 0) {
+      toast.info("All ingredients are already in stock");
+      return;
+    }
+    try {
+      const result = await syncMissingIngredientsToPalengke(missingIngredients, dish.title, { force: true });
+      if (result.added > 0) {
+        toast.success(`Added ${result.added} missing ingredient${result.added === 1 ? "" : "s"} to Palengke`);
+      } else {
+        toast.info("Missing ingredients are already in your Palengke list");
+      }
+    } catch (e) {
+      console.warn("Failed to add missing ingredients to palengke", e);
+      toast.error("Could not add to Palengke list");
+    }
+  };
 
   if (loadingDish) {
     return (
@@ -286,7 +312,15 @@ export default function DishDetailScreen() {
                 <View style={styles.stepNumber}>
                   <Text style={styles.stepNumberText}>{index + 1}</Text>
                 </View>
-                <Text style={styles.stepText}>{step}</Text>
+                <View style={styles.stepBodyWrap}>
+                  <Text style={styles.stepText}>{step.text}</Text>
+                  {step.durationMinutes ? (
+                    <View style={styles.stepDurationPill}>
+                      <Clock color={colors.textMuted} size={12} />
+                      <Text style={styles.stepDurationText}>{step.durationMinutes} min</Text>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             ))}
           </View>
@@ -295,11 +329,31 @@ export default function DishDetailScreen() {
       </ScrollView>
 
       <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <Pressable accessibilityRole="button" style={styles.primaryButton}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Let's Cook"
+          accessibilityState={{ disabled: !canCook }}
+          disabled={!canCook}
+          style={[styles.primaryButton, !canCook && styles.primaryButtonDisabled]}
+          onPress={() =>
+            router.push({
+              pathname: "/cook/[id]",
+              params: { id: dish.id, servings: String(servings) },
+            } as any)
+          }
+        >
           <ChefHat color={colors.white} size={18} />
-          <Text style={styles.primaryButtonText}>Lets cook</Text>
+          <Text style={styles.primaryButtonText}>Let's Cook</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" style={styles.secondaryButton}>
+        {!canCook ? (
+          <Text style={styles.cookHintText}>Complete your ingredients first to start cooking.</Text>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add missing ingredients to Palengke"
+          style={styles.secondaryButton}
+          onPress={() => void handleAddMissingToPalengke()}
+        >
           <ShoppingBasket color={colors.primary} size={18} />
           <Text style={styles.secondaryButtonText}>Add Missing to Palengke</Text>
         </Pressable>
@@ -560,11 +614,86 @@ function createStyles(colors: AppColors) {
     fontSize: 13,
     fontWeight: "700",
   },
-  stepText: {
+  stepBodyWrap: {
     flex: 1,
+  },
+  stepText: {
     fontSize: 14,
     lineHeight: 21,
     color: colors.text,
+  },
+  stepDurationPill: {
+    marginTop: 8,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  stepDurationText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  stepTimerBlock: {
+    marginTop: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 10,
+    gap: 10,
+  },
+  stepTimerMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  stepTimerTime: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.text,
+    fontVariant: ["tabular-nums"],
+  },
+  stepTimerAssigned: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  stepTimerActions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  stepTimerButton: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  stepTimerButtonPrimary: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  stepTimerButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  stepTimerButtonPrimaryText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.white,
   },
   actions: {
     gap: 10,
@@ -583,10 +712,19 @@ function createStyles(colors: AppColors) {
     justifyContent: "center",
     gap: 8,
   },
+  primaryButtonDisabled: {
+    opacity: 0.45,
+  },
   primaryButtonText: {
     fontSize: 15,
     fontWeight: "700",
     color: colors.white,
+  },
+  cookHintText: {
+    fontSize: 12,
+    color: colors.textMuted,
+    textAlign: "center",
+    marginTop: -2,
   },
   secondaryButton: {
     height: 50,

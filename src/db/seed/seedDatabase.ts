@@ -6,6 +6,7 @@ import { DEFAULT_DISHES, DEFAULT_PALENGKE_ITEMS, DEFAULT_STOCK_ITEMS } from "./d
 
 const SEED_FLAG_KEY = "has_seeded_v1";
 const INGREDIENT_PRICE_BACKFILL_KEY = "has_backfilled_ingredient_prices_v1";
+const STEP_DURATION_BACKFILL_KEY = "has_backfilled_step_durations_v1";
 
 function buildDefaultIngredientPriceMap() {
   const map = new Map<string, number>();
@@ -17,6 +18,23 @@ function buildDefaultIngredientPriceMap() {
         const price = Number(ing?.price ?? 0);
         if (name && price > 0 && !map.has(name)) map.set(name, price);
       }
+    } catch {}
+  }
+  return map;
+}
+
+function buildDefaultStepDurationMap() {
+  const map = new Map<string, Array<number | undefined>>();
+  for (const d of DEFAULT_DISHES) {
+    try {
+      const steps = JSON.parse(d.stepsJson || "[]") as Array<any>;
+      map.set(
+        d.id,
+        steps.map((s) => {
+          const n = typeof s === "object" ? Number(s?.durationMinutes) : NaN;
+          return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined;
+        }),
+      );
     } catch {}
   }
   return map;
@@ -69,6 +87,68 @@ async function backfillIngredientPrices() {
     .onConflictDoUpdate({ target: appSettings.key, set: { value: "true" } });
 }
 
+async function backfillStepDurations() {
+  const flag = await db
+    .select({ value: appSettings.value })
+    .from(appSettings)
+    .where(eq(appSettings.key, STEP_DURATION_BACKFILL_KEY))
+    .limit(1);
+  if (flag[0]?.value === "true") return;
+
+  const durationMap = buildDefaultStepDurationMap();
+  const rows = await db.select().from(dishes);
+
+  for (const row of rows) {
+    try {
+      const steps = JSON.parse(row.stepsJson || "[]") as Array<any>;
+      if (!Array.isArray(steps) || steps.length === 0) continue;
+
+      const knownDurations = durationMap.get(row.id);
+      const cookMinutes = Math.max(1, Number(row.cookTime || 0) || 0);
+      const fallbackPerStep = Math.max(1, Math.round((cookMinutes || steps.length * 5) / Math.max(1, steps.length)));
+
+      let changed = false;
+      const next = steps.map((s: any, index: number) => {
+        const text = typeof s === "string" ? s.trim() : String(s?.text ?? s?.description ?? "").trim();
+        if (!text) {
+          changed = true;
+          return null;
+        }
+
+        const existingDurationRaw = typeof s === "object" ? (s?.durationMinutes ?? s?.duration ?? s?.minutes) : undefined;
+        const existingDuration =
+          typeof existingDurationRaw === "number" && Number.isFinite(existingDurationRaw) && existingDurationRaw > 0
+            ? Math.round(existingDurationRaw)
+            : undefined;
+
+        const mappedDuration = knownDurations?.[index];
+        const durationMinutes = existingDuration ?? mappedDuration ?? fallbackPerStep;
+
+        const normalized = { text, durationMinutes };
+        const wasString = typeof s === "string";
+        const same =
+          !wasString &&
+          String(s?.text ?? "") === normalized.text &&
+          Number(s?.durationMinutes) === normalized.durationMinutes;
+        if (!same) changed = true;
+        return normalized;
+      }).filter(Boolean);
+
+      if (changed) {
+        await db
+          .update(dishes)
+          .set({ stepsJson: JSON.stringify(next), updatedAt: new Date() })
+          .where(eq(dishes.id, row.id));
+      }
+    } catch {}
+  }
+
+  await db
+    .insert(appSettings)
+    .values({ key: STEP_DURATION_BACKFILL_KEY, value: "true" })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: "true" } });
+}
+
 /**
  * Seeds starter data once on first launch.
  * Idempotent: guarded by app_settings flag and safe to call on every startup.
@@ -82,6 +162,7 @@ export async function seedDatabase() {
 
   if (existing[0]?.value === "true") {
     await backfillIngredientPrices();
+    await backfillStepDurations();
     return;
   }
 
@@ -106,6 +187,7 @@ export async function seedDatabase() {
   });
 
   await backfillIngredientPrices();
+  await backfillStepDurations();
 }
 
 /**

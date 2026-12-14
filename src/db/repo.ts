@@ -88,9 +88,16 @@ export async function deleteStockItem(id: string) {
   await db.delete(stockItems).where(eq(stockItems.id, id));
 }
 
+let stockWriteQueue: Promise<void> = Promise.resolve();
 export async function replaceStockItems(rows: NewStockItemRow[]) {
-  await db.delete(stockItems);
-  if (rows.length) await db.insert(stockItems).values(rows);
+  const run = async () => {
+    await db.transaction(async (tx) => {
+      await tx.delete(stockItems);
+      if (rows.length) await tx.insert(stockItems).values(rows);
+    });
+  };
+  stockWriteQueue = stockWriteQueue.then(run, run);
+  return stockWriteQueue;
 }
 
 export async function listPalengkeItems() {
@@ -108,9 +115,16 @@ export async function deletePalengkeItem(id: string) {
   await db.delete(palengkeItems).where(eq(palengkeItems.id, id));
 }
 
+let palengkeWriteQueue: Promise<void> = Promise.resolve();
 export async function replacePalengkeItems(rows: NewPalengkeItemRow[]) {
-  await db.delete(palengkeItems);
-  if (rows.length) await db.insert(palengkeItems).values(rows);
+  const run = async () => {
+    await db.transaction(async (tx) => {
+      await tx.delete(palengkeItems);
+      if (rows.length) await tx.insert(palengkeItems).values(rows);
+    });
+  };
+  palengkeWriteQueue = palengkeWriteQueue.then(run, run);
+  return palengkeWriteQueue;
 }
 
 export async function listBudgetEntries() {

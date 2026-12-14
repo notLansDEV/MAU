@@ -101,7 +101,7 @@ export default function PantryScreen() {
 
       skipNextPalengkePersist.current = true;
       setPalengkeItems(palengkeRows.map((r) => ({
-        id: r.id, name: r.name, price: r.price, unit: r.unit, quantity: r.quantity, marketSection: r.marketSection, forDish: r.forDish, bought: r.bought,
+        id: r.id, name: r.name, price: r.price, unit: r.unit, quantity: r.quantity, marketSection: r.marketSection, forDish: r.forDish, bought: Boolean(r.bought),
       })));
       hydratedRef.current = true;
     } catch (e) {
@@ -319,7 +319,7 @@ export default function PantryScreen() {
         category: "Pantry" as const,
         location: "Pantry" as StorageLocation,
         expiry: "Dec 10, 2026",
-        image: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=300&q=80",
+        image: "",
         amount: 1,
         amountUnit: "pcs",
         plannedDish: item.forDish.replace(/^For\s+/i, "") || "Unassigned",
@@ -781,7 +781,7 @@ export default function PantryScreen() {
       category: mapStorageToCategory(stockLocation),
       location: stockLocation,
       expiry: "Dec 10, 2026",
-      image: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=300&q=80",
+      image: "",
       amount: qty * 100,
       amountUnit: "g",
       plannedDish: "Unassigned",
@@ -1034,14 +1034,26 @@ export default function PantryScreen() {
                       >
                         {item.bought ? <View style={styles.radioInner} /> : null}
                       </Pressable>
-                      <Pressable style={styles.receiptInfo} onPress={() => openEditPalengke(item)}>
-                        <Text style={[styles.receiptName, item.bought && styles.receiptBought]}>
+                      <Pressable style={styles.receiptInfo} onPress={() => toggleBought(item.id)}>
+                        <Text
+                          style={[
+                            styles.receiptName,
+                            item.bought
+                              ? { color: colors.textMuted, textDecorationLine: "line-through" }
+                              : null,
+                          ]}
+                          numberOfLines={1}
+                        >
                           {item.name}
                         </Text>
-                        <Text style={styles.receiptFor}>{item.forDish}</Text>
+                        <Text style={styles.receiptFor} numberOfLines={1}>
+                          {item.forDish}
+                        </Text>
                       </Pressable>
                       <Pressable onPress={() => openEditPalengke(item)}>
-                        <Text style={styles.receiptPrice}>₱{item.price}</Text>
+                        <Text style={styles.receiptPrice}>
+                          ₱{item.price}
+                        </Text>
                       </Pressable>
                     </View>
                   </SwipeToDelete>
@@ -2341,6 +2353,7 @@ function createStyles(colors: AppColors) {
     borderStyle: "dashed",
     backgroundColor: colors.white,
   },
+
   radio: {
     width: 22,
     height: 22,
@@ -2354,7 +2367,7 @@ function createStyles(colors: AppColors) {
   radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   receiptInfo: { flex: 1 },
   receiptName: { fontSize: 15, fontWeight: "700", color: colors.text },
-  receiptBought: { textDecorationLine: "line-through", color: colors.textMuted },
+  receiptBought: { textDecorationLine: "line-through", textDecorationStyle: "solid", color: colors.textMuted },
   receiptFor: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   receiptPrice: { fontSize: 15, fontWeight: "700", color: colors.tertiary },
   moveButton: {

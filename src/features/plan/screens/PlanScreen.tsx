@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
+  ChefHat,
   Dices,
   Menu,
   Plus,
@@ -583,6 +584,26 @@ export default function PlanScreen() {
                     </Text>
                   </View>
 
+                  {!meal.empty ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Let's cook ${meal.title}`}
+                      style={styles.trailingButton}
+                      onPress={() => {
+                        const dish = allDishes.find((d) => d.title.toLowerCase() === meal.title.toLowerCase());
+                        if (!dish) {
+                          toast.error("Dish details not found");
+                          return;
+                        }
+                        router.push({
+                          pathname: "/cook/[id]",
+                          params: { id: dish.id, servings: String(dish.servings || 1) },
+                        } as any);
+                      }}
+                    >
+                      <ChefHat color={colors.primary} size={20} />
+                    </Pressable>
+                  ) : null}
                   {!meal.empty ? (
                     <Pressable
                       accessibilityRole="button"
