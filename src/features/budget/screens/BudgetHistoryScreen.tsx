@@ -38,8 +38,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { SECTION_META, BUDGET_ICONS } from "@/features/budget/constants";
 import type { Entry } from "@/features/budget/types";
-import { listCustomCategories, getSetting } from "@/db/repo";
-import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { listCustomCategories } from "@/db/repo";
+import { DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
 
 type Kind = "add" | "minus";
 
@@ -73,10 +73,11 @@ export default function BudgetHistoryScreen() {
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setStoreEntries(entriesStore.get()); }); return () => { unsub(); }; }, []);
   const loadExtras = useCallback(async () => {
     try {
-      const [cats, budgetSetting] = await Promise.all([listCustomCategories(), getSetting("weeklyBudget")]);
+      const [cats, settings] = await Promise.all([listCustomCategories(), loadSettings()]);
       setCustomCats(cats as any[]);
-      const parsed = Number(budgetSetting);
-      if (Number.isFinite(parsed) && parsed >= 0) setBaseBudget(parsed);
+      if (Number.isFinite(settings.weeklyBudget) && settings.weeklyBudget >= 0) {
+        setBaseBudget(settings.weeklyBudget);
+      }
     } catch (e) {
       console.warn("Failed to load history extras", e);
     }

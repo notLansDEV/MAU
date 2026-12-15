@@ -1,8 +1,6 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
 import * as Notifications from "expo-notifications";
-import { getSetting } from "@/db/repo";
 import {
   ALLERGY_OPTIONS,
   DEFAULT_SETTINGS,
@@ -10,7 +8,7 @@ import {
   saveSettings,
 } from "@/features/settings/settingsStore";
 import { BellRing, ChefHat, Clock, Settings, Package, Search, Users, X } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -108,16 +106,18 @@ export default function DiscoverScreen() {
   const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
   const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const [isSpinning, setIsSpinning] = useState(false);
-  useFocusEffect(useCallback(() => { loadDishes(); }, [loadDishes]));
-  useEffect(() => {
-    const loadSettings = async () => {
-      const weeklyBudget = await getSetting("weeklyBudget");
-      if (weeklyBudget) {
-        setWeeklyBudget(Number(weeklyBudget));
-      }
-    };
-    loadSettings();
+  const loadWeeklyBudget = useCallback(async () => {
+    try {
+      const settings = await loadSettings();
+      setWeeklyBudget(settings.weeklyBudget);
+    } catch (e) {
+      console.warn("Failed to load weekly budget", e);
+    }
   }, []);
+  useFocusEffect(useCallback(() => {
+    void loadDishes();
+    void loadWeeklyBudget();
+  }, [loadDishes, loadWeeklyBudget]));
   const spinValue = useMemo(() => new Animated.Value(0), []);
   const spinRotate = useMemo(
     () =>

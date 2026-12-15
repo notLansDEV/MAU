@@ -75,10 +75,12 @@ export default function PantryScreen() {
   const skipNextStockPersist = useRef(true);
   const skipNextPalengkePersist = useRef(true);
   const expiryAlertShownRef = useRef(false);
+  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
 
   const loadPantry = useCallback(async () => {
     try {
       const [stockRows, palengkeRows, settings] = await Promise.all([listStockItems(), listPalengkeItems(), loadSettings()]);
+      setWeeklyBudget(settings.weeklyBudget);
       const mappedStock = stockRows.map((r) => ({
         id: r.id, name: r.name, status: r.status as any, count: r.count, unit: r.unit,
         category: r.category as any, location: r.location as any, expiry: r.expiry,
@@ -158,7 +160,6 @@ export default function PantryScreen() {
   const [nameDraft, setNameDraft] = useState("");
   const [dishModalVisible, setDishModalVisible] = useState(false);
   const [dishDraft, setDishDraft] = useState("");
-  const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
   const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const [expiryModalVisible, setExpiryModalVisible] = useState(false);
   const [expiryMonth, setExpiryMonth] = useState(12);

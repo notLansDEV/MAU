@@ -33,15 +33,13 @@ import {
   MINUS_CATEGORIES,
   PRESET_LIMITS,
   SECTION_META,
-  WEEKLY_BUDGET,
 } from "@/features/budget/constants";
-import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, setSetting } from "@/features/settings/settingsStore";
 
 export default function BudgetScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const [budget, setBudget] = useState(WEEKLY_BUDGET);
   const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
   const [entries, setEntriesLocal] = useState<Entry[]>(entriesStore.get());
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setEntriesLocal(entriesStore.get()); }); return () => { unsub(); }; }, []);
@@ -55,10 +53,8 @@ export default function BudgetScreen() {
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [targetVisible, setTargetVisible] = useState(false);
-  const [targetDraft, setTargetDraft] = useState(String(WEEKLY_BUDGET));
+  const [targetDraft, setTargetDraft] = useState(String(DEFAULT_SETTINGS.weeklyBudget));
   const [editingTarget, setEditingTarget] = useState(false);
-  const [editingBudget, setEditingBudget] = useState(false);
-  const [budgetDraft, setBudgetDraft] = useState(String(WEEKLY_BUDGET));
 
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [addCategory, setAddCategory] = useState("income");
@@ -139,7 +135,21 @@ export default function BudgetScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { void entriesStore.load(); void loadCustomCategories(); void loadPlannedWeek(); }, [loadCustomCategories, loadPlannedWeek]));
+  const loadWeeklyBudget = useCallback(async () => {
+    try {
+      const settings = await loadSettings();
+      setWeeklyBudget(settings.weeklyBudget);
+    } catch (e) {
+      console.warn("Failed to load weekly budget", e);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void entriesStore.load();
+    void loadCustomCategories();
+    void loadPlannedWeek();
+    void loadWeeklyBudget();
+  }, [loadCustomCategories, loadPlannedWeek, loadWeeklyBudget]));
   const customizeAnim = useMemo(() => new Animated.Value(0), []);
   const customizeDragY = useMemo(() => new Animated.Value(0), []);
   const customizeTranslate = useMemo(() => customizeAnim.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), [customizeAnim]);
@@ -183,7 +193,7 @@ export default function BudgetScreen() {
   }, [entriesVisible, entriesAnim, entriesDragY]);
 
   const openTargetModal = () => {
-    setTargetDraft(String(budget));
+    setTargetDraft(String(weeklyBudget));
     setEditingTarget(false);
     setTargetVisible(true);
   };
@@ -263,9 +273,17 @@ export default function BudgetScreen() {
   const adjustTargetDraft = (delta: number) => {
     setTargetDraft(String(Math.max(0, parsedTarget + delta)));
   };
-  const saveTarget = () => {
-    setBudget(parsedTarget);
+  const saveTarget = async () => {
+    const next = parsedTarget;
+    setWeeklyBudget(next);
     closeTargetModal();
+    try {
+      const current = await loadSettings();
+      await saveSettings({ ...current, weeklyBudget: next });
+      await setSetting("weeklyBudget", String(next));
+    } catch (e) {
+      console.warn("Failed to save weekly budget", e);
+    }
   };
 
   useEffect(() => {
@@ -496,26 +514,26 @@ export default function BudgetScreen() {
   const addedTotal = useMemo(() => entries.filter((e) => e.kind === "add").reduce((sum, e) => sum + e.amount, 0), [entries]);
   const dishesTotal = useMemo(() => plannedWeekDishes.reduce((s, d) => s + d.cost, 0), [plannedWeekDishes]);
   const totalSpent = useMemo(() => expenseEntriesTotal + dishesTotal, [expenseEntriesTotal, dishesTotal]);
-  const remaining = Math.max(0, budget - totalSpent);
-  const progress = budget > 0 ? Math.min(totalSpent / budget, 1) : 0;
+  const remaining = Math.max(0, weeklyBudget - totalSpent);
+  const progress = weeklyBudget > 0 ? Math.min(totalSpent / weeklyBudget, 1) : 0;
 
   useEffect(() => {
     const check = async () => {
       try {
-        const raw = await getSetting("app.settings");
-        const enabled = raw ? (JSON.parse(raw).budgetAlert ?? true) : true;
+        const settings = await loadSettings();
+        const enabled = settings.budgetAlert ?? true;
         if (!enabled) return;
-        if (budget > 0 && totalSpent >= budget * 0.8 && !budgetAlertShownRef.current) {
+        if (weeklyBudget > 0 && totalSpent >= weeklyBudget * 0.8 && !budgetAlertShownRef.current) {
           budgetAlertShownRef.current = true;
-          toast.warning(`Budget alert: you\'ve used 80% of your weekly budget`);
+          toast.warning("Budget alert: you've used 80% of your weekly budget");
         }
-        if (budget > 0 && totalSpent < budget * 0.8) {
+        if (weeklyBudget > 0 && totalSpent < weeklyBudget * 0.8) {
           budgetAlertShownRef.current = false;
         }
       } catch {}
     };
     void check();
-  }, [totalSpent, budget]);
+  }, [totalSpent, weeklyBudget]);
   const [displayAddedTotal, setDisplayAddedTotal] = useState(0);
   const addedAnimFromRef = useRef(0);
   const addedAnimFrameRef = useRef<number | null>(null);

@@ -24,7 +24,7 @@ import { db } from "@/db/client";
 import { dishes } from "@/db/schema";
 import { persistImage } from "@/services/fileStorage";
 import { getDish, getSetting, setSetting, updateDish } from "@/db/repo";
-import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { getDishById } from "@/data/dishes";
@@ -540,6 +540,23 @@ export default function CreateScreen() {
       const sub = BackHandler.addEventListener("hardwareBackPress", onBack);
       return () => sub.remove();
     }, [returnToPath]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        try {
+          const settings = await loadSettings();
+          if (active) setWeeklyBudget(settings.weeklyBudget);
+        } catch (e) {
+          console.warn("Failed to load weekly budget", e);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }, []),
   );
 
   useEffect(() => {

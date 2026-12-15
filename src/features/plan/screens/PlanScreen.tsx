@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -36,7 +36,7 @@ import { getHiddenBuiltinDishIds } from "@/features/dishes/builtinDishStore";
 import { listDishes, listPlannedMeals, listStockItems, upsertPlannedMeal } from "@/db/repo";
 import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
-import { getSetting, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
 
 type MealType = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
@@ -356,17 +356,19 @@ export default function PlanScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { loadPlanData(); }, [loadPlanData]));
-
-  useEffect(() => {
-    const loadSettings = async () => {
-      const weeklyBudget = await getSetting("weeklyBudget");
-      if (weeklyBudget) {
-        setWeeklyBudget(Number(weeklyBudget));
-      }
-    };
-    loadSettings();
+  const loadWeeklyBudget = useCallback(async () => {
+    try {
+      const settings = await loadSettings();
+      setWeeklyBudget(settings.weeklyBudget);
+    } catch (e) {
+      console.warn("Failed to load weekly budget", e);
+    }
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    void loadPlanData();
+    void loadWeeklyBudget();
+  }, [loadPlanData, loadWeeklyBudget]));
 
   const applySwap = async () => {
     if (!swapMeal) { closeSwapModal(); return; }

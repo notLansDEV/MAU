@@ -3,7 +3,7 @@ import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   BellRing,
   ChefHat,
@@ -368,18 +368,20 @@ export default function SettingsScreen() {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const loaded = await loadSettings();
-      if (cancelled) return;
-      setSettings(loaded);
-      hydrated.current = true;
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        const loaded = await loadSettings();
+        if (cancelled) return;
+        setSettings(loaded);
+        hydrated.current = true;
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   useEffect(() => {
     if (!hydrated.current) return;
