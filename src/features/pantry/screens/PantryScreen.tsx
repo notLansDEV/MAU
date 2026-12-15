@@ -71,6 +71,7 @@ export default function PantryScreen() {
   const [stockCategory, setStockCategory] = useState<StockCategory>("All");
   const [stockItems, setStockItems] = useState(INITIAL_STOCK);
   const [palengkeItems, setPalengkeItems] = useState(INITIAL_PALENGKE);
+  const [stockSearch, setStockSearch] = useState("");
   const hydratedRef = useRef(false);
   const skipNextStockPersist = useRef(true);
   const skipNextPalengkePersist = useRef(true);
@@ -273,9 +274,13 @@ export default function PantryScreen() {
   }, [palengkeUnitModalVisible, palengkeUnitAnim, palengkeUnitDragY]);
 
   const filteredStock = useMemo(() => {
-    if (stockCategory === "All") return stockItems;
-    return stockItems.filter((item) => item.category === stockCategory);
-  }, [stockCategory, stockItems]);
+    const q = stockSearch.trim().toLowerCase();
+    return stockItems.filter((item) => {
+      const matchesCategory = stockCategory === "All" || item.category === stockCategory;
+      const matchesSearch = !q || item.name.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [stockCategory, stockItems, stockSearch]);
 
   const filteredPalengke = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -378,7 +383,7 @@ export default function PantryScreen() {
     setPalengkePrice("");
     setPalengkeUnit("pcs");
     setPalengkeQty("1");
-    setPalengkeMarket("Gulay & Herbs");
+    setPalengkeMarket("Gulay");
     setPalengkeNote("");
   };
 
@@ -391,9 +396,9 @@ export default function PantryScreen() {
     setEditingPalengkeId(item.id);
     setPalengkeName(item.name);
     setPalengkePrice(String(item.price));
-    setPalengkeUnit("pcs");
-    setPalengkeQty("1");
-    setPalengkeMarket("Gulay & Herbs");
+    setPalengkeUnit(item.unit || "pcs");
+    setPalengkeQty(String(item.quantity ?? 1));
+    setPalengkeMarket(item.marketSection || "Gulay");
     setPalengkeNote(item.forDish);
     setAddPalengkeVisible(true);
   };
@@ -423,11 +428,20 @@ export default function PantryScreen() {
     const trimmed = palengkeName.trim();
     if (!trimmed) return;
     const price = Math.max(0, parseFloat(palengkePrice || "0") || 0);
+    const quantity = Math.max(1, parseFloat(palengkeQty || "1") || 1);
     if (editingPalengkeId) {
       setPalengkeItems((current) =>
         current.map((item) =>
           item.id === editingPalengkeId
-            ? { ...item, name: trimmed, price, forDish: palengkeNote.trim() || "For general stock" }
+            ? {
+                ...item,
+                name: trimmed,
+                price,
+                unit: palengkeUnit,
+                quantity,
+                marketSection: palengkeMarket,
+                forDish: palengkeNote.trim() || "For general stock",
+              }
             : item,
         ),
       );
@@ -439,9 +453,9 @@ export default function PantryScreen() {
           id: makeId(),
           name: trimmed,
           price,
-          unit: "kg",
-          quantity: 1,
-          marketSection: "Gulay",
+          unit: palengkeUnit,
+          quantity,
+          marketSection: palengkeMarket,
           forDish: palengkeNote.trim() || "For general stock",
           bought: false,
         },
@@ -881,9 +895,22 @@ export default function PantryScreen() {
           <View>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Kitchen Inventory</Text>
+            </View>
+
+            <View style={styles.stockToolsRow}>
+              <View style={styles.searchBar}>
+                <Search color={colors.textMuted} size={18} />
+                <TextInput
+                  value={stockSearch}
+                  onChangeText={setStockSearch}
+                  placeholder="Search stock"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.searchInput}
+                />
+              </View>
               <Pressable style={styles.addStockButton} onPress={openAddStock}>
                 <Plus color={colors.white} size={16} />
-                <Text style={styles.addStockText}>Add Stock</Text>
+                <Text style={styles.addStockText}>Add</Text>
               </Pressable>
             </View>
 
@@ -909,7 +936,9 @@ export default function PantryScreen() {
             <View style={styles.stockList}>
               {filteredStock.length === 0 ? (
                 <View style={styles.emptyState}>
-                  <Text style={styles.emptyStateText}>No items</Text>
+                  <Text style={styles.emptyStateText}>
+                    {stockSearch.trim() ? "No matching ingredients" : "No items"}
+                  </Text>
                 </View>
               ) : (
               filteredStock.map((item) => {
@@ -942,7 +971,23 @@ export default function PantryScreen() {
                         {item.status === "Out of Stock" ? (
                           <Pressable
                             style={styles.toBuyButton}
-                            onPress={() => {}}
+                            onPress={() => {
+                              setPalengkeItems((current) => [
+                                ...current,
+                                {
+                                  id: makeId(),
+                                  name: item.name,
+                                  price: 0,
+                                  unit: item.amountUnit || item.unit || "pcs",
+                                  quantity: item.count > 0 ? item.count : 1,
+                                  marketSection: "Gulay",
+                                  forDish: item.plannedDish ? `For ${item.plannedDish}` : "For general stock",
+                                  bought: false,
+                                },
+                              ]);
+                              setStockItems((current) => current.filter((s) => s.id !== item.id));
+                              toast.success(`${item.name} added to Palengke list`);
+                            }}
                           >
                             <Text style={styles.toBuyText}>To Buy</Text>
                           </Pressable>
@@ -1048,12 +1093,12 @@ export default function PantryScreen() {
                           {item.name}
                         </Text>
                         <Text style={styles.receiptFor} numberOfLines={1}>
-                          {item.forDish}
+                          {item.marketSection} • {item.forDish}
                         </Text>
                       </Pressable>
-                      <Pressable onPress={() => openEditPalengke(item)}>
-                        <Text style={styles.receiptPrice}>
-                          ₱{item.price}
+                      <Pressable onPress={() => openEditPalengke(item)} style={styles.receiptMeta}>
+                        <Text style={styles.receiptQty}>
+                          {Number.isInteger(item.quantity) ? item.quantity : item.quantity.toFixed(1)} {item.unit}
                         </Text>
                       </Pressable>
                     </View>
@@ -1556,19 +1601,22 @@ export default function PantryScreen() {
                     disabled={selectedStock.category === "Leftover"}
                     onPress={() => {
                       if (selectedStock.category === "Leftover") return;
+                      const item = selectedStock;
                       setPalengkeItems((current) => [
                         ...current,
                         {
                           id: makeId(),
-                          name: selectedStock.name,
+                          name: item.name,
                           price: 0,
-                          unit: selectedStock.unit || "pcs",
-                          quantity: 1,
+                          unit: item.amountUnit || item.unit || "pcs",
+                          quantity: item.count > 0 ? item.count : 1,
                           marketSection: "Gulay",
-                          forDish: `For ${selectedStock.plannedDish}`,
+                          forDish: item.plannedDish ? `For ${item.plannedDish}` : "For general stock",
                           bought: false,
                         },
                       ]);
+                      setStockItems((current) => current.filter((s) => s.id !== item.id));
+                      toast.success(`${item.name} added to Palengke list`);
                       closeDetail();
                     }}
                   >
@@ -2174,6 +2222,7 @@ function createStyles(colors: AppColors) {
     marginBottom: 12,
   },
   sectionTitle: { fontSize: 24, fontWeight: "800", color: colors.text },
+  stockToolsRow: { flexDirection: "row", gap: 10, marginBottom: 12, alignItems: "center" },
   addStockButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -2371,6 +2420,8 @@ function createStyles(colors: AppColors) {
   receiptBought: { textDecorationLine: "line-through", textDecorationStyle: "solid", color: colors.textMuted },
   receiptFor: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   receiptPrice: { fontSize: 15, fontWeight: "700", color: colors.tertiary },
+  receiptMeta: { alignItems: "flex-end", marginLeft: 8 },
+  receiptQty: { fontSize: 14, fontWeight: "700", color: colors.tertiary },
   moveButton: {
     marginTop: 14,
     height: 50,
