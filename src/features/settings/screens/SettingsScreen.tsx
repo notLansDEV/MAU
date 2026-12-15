@@ -1,8 +1,11 @@
 import Constants from "expo-constants";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import {
+  BellRing,
   ChefHat,
   Check,
   ChevronLeft,
@@ -19,6 +22,7 @@ import {
   Plus,
   RotateCcw,
   Sun,
+  Timer,
   Trash2,
   Upload,
   X,
@@ -349,6 +353,19 @@ export default function SettingsScreen() {
   const [releases, setReleases] = useState<GithubRelease[]>(FALLBACK_RELEASES);
   const [releasesLoading, setReleasesLoading] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [testingSound, setTestingSound] = useState<"timer" | "notification" | null>(null);
+  const testPlayerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      try {
+        testPlayerRef.current?.remove();
+      } catch {
+        // ignore
+      }
+      testPlayerRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -612,6 +629,87 @@ export default function SettingsScreen() {
     toast("Walkthrough will replay next time you open the app");
   };
 
+  const pickSound = async (kind: "timer" | "notification") => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "audio/*",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      const name = asset.name?.trim() || "Custom sound";
+      if (kind === "timer") {
+        setSettings((prev) => ({
+          ...prev,
+          timerSoundUri: asset.uri,
+          timerSoundName: name,
+        }));
+      } else {
+        setSettings((prev) => ({
+          ...prev,
+          notificationSoundUri: asset.uri,
+          notificationSoundName: name,
+        }));
+      }
+      toast.success("Sound selected");
+    } catch {
+      toast.error("Could not open file picker");
+    }
+  };
+
+  const stopTestSound = () => {
+    try {
+      testPlayerRef.current?.pause();
+      testPlayerRef.current?.remove();
+    } catch {
+      // ignore
+    }
+    testPlayerRef.current = null;
+    setTestingSound(null);
+  };
+
+  const clearSound = (kind: "timer" | "notification") => {
+    if (testingSound === kind) stopTestSound();
+    if (kind === "timer") {
+      setSettings((prev) => ({ ...prev, timerSoundUri: null, timerSoundName: null }));
+    } else {
+      setSettings((prev) => ({
+        ...prev,
+        notificationSoundUri: null,
+        notificationSoundName: null,
+      }));
+    }
+  };
+
+  const testSound = async (kind: "timer" | "notification", uri: string | null) => {
+    if (testingSound === kind) {
+      stopTestSound();
+      return;
+    }
+    if (!uri) {
+      toast("No custom sound selected");
+      return;
+    }
+    try {
+      stopTestSound();
+      await setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+      const source =
+        uri.startsWith("file://") || uri.startsWith("content://") || uri.startsWith("/")
+          ? { uri }
+          : uri;
+      const player = createAudioPlayer(source);
+      testPlayerRef.current = player;
+      player.volume = 1;
+      player.play();
+      setTestingSound(kind);
+    } catch (e) {
+      console.warn("Test sound failed", e);
+      stopTestSound();
+      toast.error("Could not play this sound file");
+    }
+  };
+
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
   return (
@@ -854,6 +952,124 @@ export default function SettingsScreen() {
             onPress={() =>
               update("autoSyncPalengke", !settings.autoSyncPalengke)
             }
+          />
+        </View>
+
+        <SectionTitle>Sound &amp; Alerts</SectionTitle>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={[styles.rowIcon, styles.rowIconCool]}>
+              <Timer color={colors.primary} size={18} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Cooking Timer Sound</Text>
+              <Text style={styles.rowDescription}>
+                Alert tone when step timer finishes
+              </Text>
+            </View>
+            {settings.timerSoundName ? (
+              <View style={styles.soundValueWrap}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={testingSound === "timer" ? "Stop cooking timer sound" : "Test cooking timer sound"}
+                  style={[styles.testSoundButton, testingSound === "timer" && styles.testSoundButtonActive]}
+                  onPress={() => void testSound("timer", settings.timerSoundUri)}
+                >
+                  <Text style={[styles.testSoundButtonText, testingSound === "timer" && styles.testSoundButtonTextActive]}>
+                    {testingSound === "timer" ? "Stop" : "Test"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Change cooking timer sound"
+                  style={styles.soundNamePressable}
+                  onPress={() => void pickSound("timer")}
+                >
+                  <Text style={styles.soundFileName} numberOfLines={1}>
+                    {settings.timerSoundName}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear cooking timer sound"
+                  hitSlop={8}
+                  onPress={() => clearSound("timer")}
+                  style={styles.clearSoundButton}
+                >
+                  <X color={colors.textMuted} size={14} />
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Choose cooking timer sound"
+                style={styles.viewButton}
+                onPress={() => void pickSound("timer")}
+              >
+                <Text style={styles.viewButtonText}>Choose</Text>
+              </Pressable>
+            )}
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={[styles.rowIcon, styles.rowIconWarm]}>
+              <BellRing color={colors.tertiary} size={18} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Notification Sound</Text>
+              <Text style={styles.rowDescription}>
+                Tone for meal &amp; pantry reminders
+              </Text>
+            </View>
+            {settings.notificationSoundName ? (
+              <View style={styles.soundValueWrap}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={testingSound === "notification" ? "Stop notification sound" : "Test notification sound"}
+                  style={[styles.testSoundButton, testingSound === "notification" && styles.testSoundButtonActive]}
+                  onPress={() => void testSound("notification", settings.notificationSoundUri)}
+                >
+                  <Text style={[styles.testSoundButtonText, testingSound === "notification" && styles.testSoundButtonTextActive]}>
+                    {testingSound === "notification" ? "Stop" : "Test"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Change notification sound"
+                  style={styles.soundNamePressable}
+                  onPress={() => void pickSound("notification")}
+                >
+                  <Text style={styles.soundFileName} numberOfLines={1}>
+                    {settings.notificationSoundName}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear notification sound"
+                  hitSlop={8}
+                  onPress={() => clearSound("notification")}
+                  style={styles.clearSoundButton}
+                >
+                  <X color={colors.textMuted} size={14} />
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Choose notification sound"
+                style={styles.viewButton}
+                onPress={() => void pickSound("notification")}
+              >
+                <Text style={styles.viewButtonText}>Choose</Text>
+              </Pressable>
+            )}
+          </View>
+          <View style={styles.divider} />
+          <RadioRow
+            title="Vibrate on Alert"
+            description="Haptic pulse for timers & reminders"
+            checked={settings.vibrateOnAlert}
+            onPress={() => update("vibrateOnAlert", !settings.vibrateOnAlert)}
           />
         </View>
 
@@ -1518,6 +1734,51 @@ function createStyles(colors: AppColors) {
     fontSize: 12,
     fontWeight: "700",
     color: colors.primary,
+  },
+  soundValueWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    maxWidth: 190,
+  },
+  soundNamePressable: {
+    flexShrink: 1,
+  },
+  soundFileName: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.primary,
+    textAlign: "right",
+  },
+  testSoundButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  testSoundButtonActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  testSoundButtonText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  testSoundButtonTextActive: {
+    color: colors.white,
+  },
+  clearSoundButton: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sizeText: {
     fontSize: 14,

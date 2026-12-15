@@ -27,6 +27,11 @@ export type AppSettings = {
   lastBackupAt: string | null;
   backupSizeMb: number;
   showIngredientWarnings: boolean;
+  timerSoundUri: string | null;
+  timerSoundName: string | null;
+  notificationSoundUri: string | null;
+  notificationSoundName: string | null;
+  vibrateOnAlert: boolean;
 };
 
 export const ALLERGY_OPTIONS = [
@@ -47,7 +52,7 @@ export const ALLERGY_OPTIONS = [
 ] as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  kusinaName: "Kusina ni Maria",
+  kusinaName: "Kusina ni Mau",
   themeMode: "system",
   autoRotate: true,
   weeklyBudget: 2500,
@@ -69,6 +74,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastBackupAt: "2026-12-01T08:00:00.000Z",
   backupSizeMb: 18.5,
   showIngredientWarnings: false,
+  timerSoundUri: null,
+  timerSoundName: null,
+  notificationSoundUri: null,
+  notificationSoundName: null,
+  vibrateOnAlert: true,
 };
 
 const SETTINGS_KEY = "app.settings";

@@ -2,14 +2,12 @@ import { Image } from "expo-image";
 import {
   ArrowLeftRight,
   Check,
-  CheckCircle2,
-  ChefHat,
-  Dices,
   Menu,
   Plus,
   Search,
   Settings,
   ShoppingBasket,
+  Sparkles,
   X,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +27,7 @@ import { useFocusEffect } from "expo-router";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { router } from "expo-router";
 import { toast } from "sonner-native";
-import { deductPantryForIngredients, syncMissingIngredientsToPalengke } from "@/features/pantry/pantryActions";
+import { syncMissingIngredientsToPalengke } from "@/features/pantry/pantryActions";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -65,14 +63,45 @@ type DayPlan = {
   meals: PlannedMeal[];
 };
 
-const WEEK_PLANS: DayPlan[] = [
-  {
-    key: "mon",
-    short: "Mon",
-    label: "Monday",
-    date: "Dec 1",
-    budget: 325,
-    meals: [
+const DAY_DEFS = [
+  { key: "mon", short: "Mon", label: "Monday" },
+  { key: "tue", short: "Tue", label: "Tuesday" },
+  { key: "wed", short: "Wed", label: "Wednesday" },
+  { key: "thu", short: "Thu", label: "Thursday" },
+  { key: "fri", short: "Fri", label: "Friday" },
+  { key: "sat", short: "Sat", label: "Saturday" },
+  { key: "sun", short: "Sun", label: "Sunday" },
+] as const;
+
+const DAY_KEY_BY_INDEX = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
+function startOfWeekMonday(date: Date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay(); // 0=Sun
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function formatShortDate(d: Date) {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[d.getMonth()]} ${d.getDate()}`;
+}
+
+function getTodayKey() {
+  return DAY_KEY_BY_INDEX[new Date().getDay()];
+}
+
+function getCurrentWeekRangeLabel(baseDate = new Date()) {
+  const monday = startOfWeekMonday(baseDate);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return `${formatShortDate(monday)} - ${formatShortDate(sunday)}`;
+}
+
+const WEEK_PLAN_MEAL_TEMPLATES: Record<string, PlannedMeal[]> = {
+  mon: [
       {
         id: "mon-breakfast",
         meal: "Breakfast",
@@ -117,15 +146,8 @@ const WEEK_PLANS: DayPlan[] = [
           "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80",
         badges: ["Needs Kangkong"],
       },
-    ],
-  },
-  {
-    key: "tue",
-    short: "Tue",
-    label: "Tuesday",
-    date: "Dec 2",
-    budget: 300,
-    meals: [
+  ],
+  tue: [
       {
         id: "tue-breakfast",
         meal: "Breakfast",
@@ -170,14 +192,30 @@ const WEEK_PLANS: DayPlan[] = [
           "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
         badges: ["In Stock"],
       },
-    ],
-  },
-  { key: "wed", short: "Wed", label: "Wednesday", date: "Dec 3", budget: 350, meals: [] },
-  { key: "thu", short: "Thu", label: "Thursday", date: "Dec 4", budget: 350, meals: [] },
-  { key: "fri", short: "Fri", label: "Friday", date: "Dec 5", budget: 350, meals: [] },
-  { key: "sat", short: "Sat", label: "Saturday", date: "Dec 6", budget: 400, meals: [] },
-  { key: "sun", short: "Sun", label: "Sunday", date: "Dec 7", budget: 400, meals: [] },
-];
+  ],
+};
+
+function buildWeekPlans(baseDate = new Date()): DayPlan[] {
+  const monday = startOfWeekMonday(baseDate);
+  return DAY_DEFS.map((def, index) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + index);
+    const budget =
+      def.key === "sat" || def.key === "sun" ? 400 : def.key === "mon" ? 325 : def.key === "tue" ? 300 : 350;
+    return {
+      key: def.key,
+      short: def.short,
+      label: def.label,
+      date: formatShortDate(d),
+      budget,
+      meals: (WEEK_PLAN_MEAL_TEMPLATES[def.key] ?? []).map((meal) => ({ ...meal })),
+    };
+  });
+}
+
+const WEEK_PLANS: DayPlan[] = buildWeekPlans();
+const TODAY_KEY = getTodayKey();
+const CURRENT_WEEK_RANGE = getCurrentWeekRangeLabel();
 
 const MEAL_ORDER: MealType[] = ["Breakfast", "Lunch", "Merienda", "Dinner"];
 
@@ -190,7 +228,7 @@ function mealMeta(meal: PlannedMeal) {
 export default function PlanScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [selectedDayKey, setSelectedDayKey] = useState("mon");
+  const [selectedDayKey, setSelectedDayKey] = useState(TODAY_KEY);
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
   const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
   const [pantryNames, setPantryNames] = useState<Set<string>>(new Set());
@@ -389,30 +427,6 @@ export default function PlanScreen() {
     }).start();
   };
 
-  const markMealCooked = async (meal: PlannedMeal) => {
-    if (meal.empty || !meal.title) return;
-    const dish = allDishes.find((d) => d.title.toLowerCase() === meal.title.toLowerCase());
-    if (!dish) {
-      toast.error("Dish details not found for pantry deduction");
-      return;
-    }
-    try {
-      const result = await deductPantryForIngredients(dish.ingredients ?? []);
-      if (result.skipped === "disabled") {
-        toast.info("Auto-deduct is off in Settings");
-        return;
-      }
-      if (result.deducted > 0) {
-        toast.success(`Cooked! Deducted ${result.deducted} pantry item${result.deducted === 1 ? "" : "s"}`);
-      } else {
-        toast.info("Cooked! No matching pantry items to deduct");
-      }
-    } catch (e) {
-      console.warn("Failed to deduct pantry", e);
-      toast.error("Could not update pantry");
-    }
-  };
-
   const closeSwapModal = () => {
     Animated.parallel([
       Animated.timing(swapAnim, {
@@ -499,7 +513,7 @@ export default function PlanScreen() {
         <View style={styles.topCard}>
           <View style={styles.topCardHeader}>
             <View style={styles.topCardHeaderLeft}>
-              <Text style={styles.weekRange}>Dec 1 - Dec 7 · 12 Planned</Text>
+              <Text style={styles.weekRange}>{CURRENT_WEEK_RANGE} · This Week</Text>
               <Text style={styles.weekCost}>₱{totalPlannedWeekCost.toLocaleString("en-PH")} Planned Cost</Text>
             </View>
             <Pressable
@@ -517,20 +531,39 @@ export default function PlanScreen() {
         <View style={styles.dayRow}>
           {WEEK_PLANS.map((day) => {
             const active = day.key === selectedDayKey;
+            const isToday = day.key === TODAY_KEY;
             return (
               <Pressable
                 key={day.key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 onPress={() => setSelectedDayKey(day.key)}
-                style={[styles.dayButton, active && styles.dayButtonActive]}
+                style={[
+                  styles.dayButton,
+                  active && !isToday && styles.dayButtonSelected,
+                  isToday && styles.dayButtonToday,
+                  isToday && !active && styles.dayButtonTodayMuted,
+                ]}
               >
-                <Text style={[styles.dayButtonShort, active && styles.dayButtonTextActive]}>
+                <Text
+                  style={[
+                    styles.dayButtonShort,
+                    active && !isToday && styles.dayButtonSelectedText,
+                    isToday && styles.dayButtonTodayText,
+                  ]}
+                >
                   {day.short}
                 </Text>
-                <Text style={[styles.dayButtonDate, active && styles.dayButtonTextActive]}>
-                  {day.date.replace("Dec ", "")}
+                <Text
+                  style={[
+                    styles.dayButtonDate,
+                    active && !isToday && styles.dayButtonSelectedText,
+                    isToday && styles.dayButtonTodayText,
+                  ]}
+                >
+                  {day.date.split(" ")[1] ?? day.date}
                 </Text>
+                {isToday ? <View style={styles.todayDot} /> : null}
               </Pressable>
             );
           })}
@@ -584,36 +617,7 @@ export default function PlanScreen() {
                     </Text>
                   </View>
 
-                  {!meal.empty ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Let's cook ${meal.title}`}
-                      style={styles.trailingButton}
-                      onPress={() => {
-                        const dish = allDishes.find((d) => d.title.toLowerCase() === meal.title.toLowerCase());
-                        if (!dish) {
-                          toast.error("Dish details not found");
-                          return;
-                        }
-                        router.push({
-                          pathname: "/cook/[id]",
-                          params: { id: dish.id, servings: String(dish.servings || 1) },
-                        } as any);
-                      }}
-                    >
-                      <ChefHat color={colors.primary} size={20} />
-                    </Pressable>
-                  ) : null}
-                  {!meal.empty ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Mark ${meal.title} as cooked`}
-                      style={styles.trailingButton}
-                      onPress={() => void markMealCooked(meal)}
-                    >
-                      <CheckCircle2 color={colors.primary} size={20} />
-                    </Pressable>
-                  ) : null}
+
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={meal.empty ? `Pick ${meal.meal}` : `Swap ${meal.title}`}
@@ -738,13 +742,12 @@ export default function PlanScreen() {
                 accessibilityRole="button"
                 style={styles.spinSecondaryButton}
                 onPress={() => {
-                  if (swapOptions.length === 0) return;
-                  const random = swapOptions[Math.floor(Math.random() * swapOptions.length)];
-                  setSelectedSwapDishId(random.id);
+                  closeSwapModal();
+                  router.push("/suggest" as any);
                 }}
               >
-                <Dices color={colors.primary} size={18} />
-                <Text style={styles.spinSecondaryText}>Spin</Text>
+                <Sparkles color={colors.primary} size={18} />
+                <Text style={styles.spinSecondaryText}>Ulam Picker</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -915,6 +918,30 @@ function createStyles(colors: AppColors) {
   },
   dayButtonTextActive: {
     color: colors.white,
+  },
+  dayButtonSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  dayButtonSelectedText: {
+    color: colors.primary,
+  },
+  dayButtonToday: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  dayButtonTodayMuted: {
+    opacity: 0.45,
+  },
+  dayButtonTodayText: {
+    color: colors.white,
+  },
+  todayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.white,
+    marginTop: 4,
   },
   dayHeader: {
     flexDirection: "row",

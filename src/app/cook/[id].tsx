@@ -1,7 +1,9 @@
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import * as Notifications from "expo-notifications";
 import { router, useLocalSearchParams } from "expo-router";
 import { Check, ChevronLeft, ChevronRight, Clock, Pause, Play, RotateCcw, X } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { toast } from "sonner-native";
 
@@ -14,6 +16,7 @@ import { dishes } from "@/db/schema";
 import { entriesStore } from "@/features/budget/entriesStore";
 import { getHiddenBuiltinDishIds } from "@/features/dishes/builtinDishStore";
 import { deductPantryForIngredients } from "@/features/pantry/pantryActions";
+import { loadSettings } from "@/features/settings/settingsStore";
 import { useTheme } from "@/theme/ThemeProvider";
 import { eq } from "drizzle-orm";
 
@@ -87,7 +90,48 @@ export default function CookScreen() {
   // 0 = prep, 1..N = cooking steps
   const [stepIndex, setStepIndex] = useState(0);
   const [stepTimers, setStepTimers] = useState<Record<number, { remaining: number; running: boolean }>>({});
+  const stepTimersRef = useRef<Record<number, { remaining: number; running: boolean }>>({});
   const [finishing, setFinishing] = useState(false);
+
+  useEffect(() => {
+    stepTimersRef.current = stepTimers;
+  }, [stepTimers]);
+
+  const timerSoundUriRef = useRef<string | null>(null);
+  const vibrateOnAlertRef = useRef(true);
+  const alertPlayerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
+  const timerNotificationIdRef = useRef<string | null>(null);
+  const [alertPlaying, setAlertPlaying] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const settings = await loadSettings();
+        if (cancelled) return;
+        timerSoundUriRef.current = settings.timerSoundUri ?? null;
+        vibrateOnAlertRef.current = settings.vibrateOnAlert ?? true;
+      } catch {
+        // Keep defaults when settings can't be loaded.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+    return () => {
+      Vibration.cancel();
+      try {
+        alertPlayerRef.current?.remove();
+      } catch {
+        // ignore
+      }
+      alertPlayerRef.current = null;
+    };
+  }, []);
 
   const requestedServings = useMemo(() => {
     const raw = typeof servingsParam === "string" ? parseInt(servingsParam, 10) : NaN;
@@ -149,28 +193,186 @@ export default function CookScreen() {
 
   const allChecked = dish ? dish.ingredients.length > 0 && dish.ingredients.every((i) => checked[i.id]) : false;
 
-  useEffect(() => {
-    const hasRunning = Object.values(stepTimers).some((t) => t.running && t.remaining > 0);
-    if (!hasRunning) return;
-    const interval = setInterval(() => {
-      setStepTimers((prev) => {
-        let changed = false;
-        const next: typeof prev = {};
-        for (const [k, timer] of Object.entries(prev)) {
-          const key = Number(k);
-          if (timer.running && timer.remaining > 0) {
-            const remaining = timer.remaining - 1;
-            next[key] = { remaining, running: remaining > 0 ? timer.running : false };
-            changed = true;
-          } else {
-            next[key] = timer;
-          }
-        }
-        return changed ? next : prev;
+  const stopTimerAlert = () => {
+    Vibration.cancel();
+    try {
+      alertPlayerRef.current?.pause();
+      alertPlayerRef.current?.remove();
+    } catch {
+      // ignore
+    }
+    alertPlayerRef.current = null;
+    setAlertPlaying(false);
+    const notifId = timerNotificationIdRef.current;
+    timerNotificationIdRef.current = null;
+    if (notifId) {
+      void Notifications.dismissNotificationAsync(notifId).catch(() => {});
+    }
+  };
+
+  const showTimerFinishedNotification = async () => {
+    try {
+      if (Platform.OS === "android") {
+        await Notifications.setNotificationChannelAsync("timer-alerts", {
+          name: "Timer alerts",
+          importance: Notifications.AndroidImportance.HIGH,
+          sound: null,
+        }).catch(() => {});
+      }
+      await Notifications.setNotificationCategoryAsync("timer-alert", [
+        {
+          identifier: "STOP_TIMER_SOUND",
+          buttonTitle: "Stop",
+          options: { opensAppToForeground: true },
+        },
+      ]).catch(() => {});
+
+      const id = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Timer finished",
+          body: "Your cooking step timer is done. Tap Stop to silence the sound.",
+          sound: false,
+          data: { action: "stop-timer-sound" },
+          categoryIdentifier: "timer-alert",
+        },
+        trigger: null,
       });
+      timerNotificationIdRef.current = id;
+    } catch (e) {
+      console.warn("Failed to show timer notification", e);
+    }
+  };
+
+  const playTimerAlert = () => {
+    void showTimerFinishedNotification();
+
+    if (vibrateOnAlertRef.current) {
+      Vibration.cancel();
+      Vibration.vibrate([0, 500, 200, 500], true);
+    }
+
+    const uri = timerSoundUriRef.current;
+    if (!uri) {
+      setAlertPlaying(false);
+      return;
+    }
+
+    try {
+      try {
+        alertPlayerRef.current?.pause();
+        alertPlayerRef.current?.remove();
+      } catch {
+        // ignore previous player cleanup errors
+      }
+      const source =
+        uri.startsWith("file://") ||
+        uri.startsWith("content://") ||
+        uri.startsWith("/")
+          ? { uri }
+          : uri;
+      const player = createAudioPlayer(source);
+      alertPlayerRef.current = player;
+      player.volume = 1;
+      player.play();
+      setAlertPlaying(true);
+      // Retry shortly in case the source was still loading on first play().
+      setTimeout(() => {
+        try {
+          if (!player.playing) player.play();
+        } catch {
+          // ignore
+        }
+      }, 400);
+    } catch (e) {
+      console.warn("Failed to play timer sound", e);
+      setAlertPlaying(false);
+      toast.error("Timer finished, but sound could not be played");
+    }
+  };
+
+  useEffect(() => {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+        shouldShowBanner: true,
+        shouldShowList: true,
+      }),
+    });
+
+    void (async () => {
+      try {
+        const perms = await Notifications.getPermissionsAsync();
+        if (perms.status !== "granted") {
+          await Notifications.requestPermissionsAsync().catch(() => null);
+        }
+        if (Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("timer-alerts", {
+            name: "Timer alerts",
+            importance: Notifications.AndroidImportance.HIGH,
+            sound: null,
+          }).catch(() => {});
+        }
+        await Notifications.setNotificationCategoryAsync("timer-alert", [
+          {
+            identifier: "STOP_TIMER_SOUND",
+            buttonTitle: "Stop",
+            options: { opensAppToForeground: true },
+          },
+        ]).catch(() => {});
+      } catch {
+        // notifications unavailable
+      }
+    })();
+
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      try {
+        const actionId = response.actionIdentifier;
+        const data = response.notification.request.content.data as Record<string, unknown> | undefined;
+        if (actionId === "STOP_TIMER_SOUND" || data?.action === "stop-timer-sound") {
+          stopTimerAlert();
+          void Notifications.dismissNotificationAsync(response.notification.request.identifier).catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const prev = stepTimersRef.current;
+      const hasRunning = Object.values(prev).some((t) => t.running && t.remaining > 0);
+      if (!hasRunning) return;
+
+      let changed = false;
+      let finishedNow = false;
+      const next: typeof prev = {};
+      for (const [k, timer] of Object.entries(prev)) {
+        const key = Number(k);
+        if (timer.running && timer.remaining > 0) {
+          const remaining = timer.remaining - 1;
+          next[key] = { remaining, running: remaining > 0 };
+          changed = true;
+          if (remaining === 0) finishedNow = true;
+        } else {
+          next[key] = timer;
+        }
+      }
+
+      if (changed) {
+        stepTimersRef.current = next;
+        setStepTimers(next);
+      }
+      if (finishedNow) playTimerAlert();
     }, 1000);
+
     return () => clearInterval(interval);
-  }, [stepTimers]);
+  }, []);
 
   const toggleIngredient = (ingredientId: string) => {
     setChecked((prev) => ({ ...prev, [ingredientId]: !prev[ingredientId] }));
@@ -398,7 +600,9 @@ export default function CookScreen() {
                         setStepTimers((prev) => {
                           const current = prev[stepIndex] ?? { remaining: totalSeconds, running: false };
                           const nextRemaining = current.remaining <= 0 ? totalSeconds : current.remaining;
-                          return { ...prev, [stepIndex]: { remaining: nextRemaining, running: !current.running } };
+                          const next = { ...prev, [stepIndex]: { remaining: nextRemaining, running: !current.running } };
+                          stepTimersRef.current = next;
+                          return next;
                         });
                       }}
                     >
@@ -410,7 +614,11 @@ export default function CookScreen() {
                       accessibilityLabel="Reset step timer"
                       style={styles.timerButton}
                       onPress={() => {
-                        setStepTimers((prev) => ({ ...prev, [stepIndex]: { remaining: totalSeconds, running: false } }));
+                        setStepTimers((prev) => {
+                          const next = { ...prev, [stepIndex]: { remaining: totalSeconds, running: false } };
+                          stepTimersRef.current = next;
+                          return next;
+                        });
                       }}
                     >
                       <RotateCcw color={colors.primary} size={14} />
@@ -425,6 +633,22 @@ export default function CookScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        {alertPlaying ? (
+          <View style={styles.alertBanner}>
+            <View style={styles.alertBannerTextWrap}>
+              <Text style={styles.alertBannerTitle}>Timer finished</Text>
+              <Text style={styles.alertBannerBody}>Your step timer is done.</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Stop timer sound"
+              style={styles.alertStopButton}
+              onPress={stopTimerAlert}
+            >
+              <Text style={styles.alertStopButtonText}>Stop</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {isPrep ? (
           <Pressable
             accessibilityRole="button"
@@ -756,6 +980,44 @@ function createStyles(colors: AppColors) {
       lineHeight: 28,
       color: colors.text,
       fontWeight: "500",
+    },
+    alertBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: colors.white,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginBottom: 10,
+    },
+    alertBannerTextWrap: {
+      flex: 1,
+    },
+    alertBannerTitle: {
+      fontSize: 14,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    alertBannerBody: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    alertStopButton: {
+      minHeight: 36,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    alertStopButtonText: {
+      color: colors.white,
+      fontSize: 13,
+      fontWeight: "800",
     },
     footer: {
       position: "absolute",

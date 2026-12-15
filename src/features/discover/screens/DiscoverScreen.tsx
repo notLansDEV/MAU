@@ -3,8 +3,8 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { getSetting } from "@/db/repo";
 import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
-import { Clock, Dices, Settings, Package, Search, Users, X } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { ChefHat, Clock, Settings, Package, Search, Users, X } from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -15,7 +15,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -31,6 +31,29 @@ import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 export default function DiscoverScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  const floatAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, {
+          toValue: -10,
+          duration: 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(floatAnim, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [floatAnim]);
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
   const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
   const [pantryNames, setPantryNames] = useState<Set<string>>(new Set());
@@ -193,20 +216,19 @@ export default function DiscoverScreen() {
 
         <View style={styles.randomCard}>
           <View style={styles.randomContent}>
-            <Text style={styles.randomEyebrow}>Randomizer</Text>
+            <Text style={styles.randomEyebrow}>Ulam Picker</Text>
             <Text style={styles.randomTitle}>Ano ulam mamaya?</Text>
             <Text style={styles.randomDescription}>
-              Pick a dish that fits your pantry stock &amp; ₱200 meal budget.
+              Answer a quick survey and get dishes that fit your budget, time, and vibe.
             </Text>
-            <Text style={styles.randomPick}>Try: {featuredDish.title}</Text>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Randomize dish"
+            accessibilityLabel="Open ulam picker"
             style={styles.diceButton}
-            onPress={openRandomizer}
+            onPress={() => router.push("/suggest" as any)}
           >
-            <Dices color={colors.white} size={28} strokeWidth={2.2} />
+            <ChefHat color={colors.white} size={28} strokeWidth={2.2} />
           </Pressable>
         </View>
 
@@ -307,6 +329,23 @@ export default function DiscoverScreen() {
           ))}
         </View>
         </ScrollView>
+
+        <Animated.View
+          style={[
+            styles.suggestFabWrap,
+            { bottom: Math.max(insets.bottom, 8) + 6, transform: [{ translateY: floatAnim }] },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open ulam picker suggestion"
+            style={styles.suggestFab}
+            onPress={() => router.push("/suggest" as any)}
+          >
+            <ChefHat color={colors.white} size={22} />
+            <Text style={styles.suggestFabText}>Suggest</Text>
+          </Pressable>
+        </Animated.View>
       </SafeAreaView>
 
       {randomModalVisible ? (
@@ -320,7 +359,7 @@ export default function DiscoverScreen() {
               <View style={styles.modalTopBar}>
                 <View style={styles.modalHeading}>
                   <View style={styles.modalTitleRow}>
-                    <Dices color={colors.primary} size={20} />
+                    <ChefHat color={colors.primary} size={20} />
                     <Text style={styles.modalTitle}>Mau&apos;s pick</Text>
                   </View>
                   <Text style={styles.modalSubtitle}>
@@ -351,7 +390,7 @@ export default function DiscoverScreen() {
                         transform: [{ rotate: spinRotate }],
                       }}
                     >
-                      <Dices color={colors.white} size={56} strokeWidth={2.2} />
+                      <ChefHat color={colors.white} size={56} strokeWidth={2.2} />
                     </Animated.View>
                   </View>
                 ) : null}
@@ -388,7 +427,7 @@ export default function DiscoverScreen() {
                     onPress={spinAgain}
                     disabled={isSpinning}
                   >
-                    <Dices color={colors.primary} size={18} />
+                    <ChefHat color={colors.primary} size={18} />
                     <Text style={styles.spinAgainText}>
                       {isSpinning ? "Spinning..." : "Spin again"}
                     </Text>
@@ -562,6 +601,30 @@ function createStyles(colors: AppColors) {
     backgroundColor: colors.secondary,
     alignItems: "center",
     justifyContent: "center",
+  },
+  suggestFabWrap: {
+    position: "absolute",
+    right: 20,
+    zIndex: 20,
+  },
+  suggestFab: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 999,
+    shadowColor: colors.primary,
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  suggestFabText: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: "800",
   },
   categoryRow: {
     paddingVertical: 16,
