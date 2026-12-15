@@ -1,13 +1,21 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
+import * as Notifications from "expo-notifications";
 import { getSetting } from "@/db/repo";
-import { DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
-import { ChefHat, Clock, Settings, Package, Search, Users, X } from "lucide-react-native";
+import {
+  ALLERGY_OPTIONS,
+  DEFAULT_SETTINGS,
+  loadSettings,
+  saveSettings,
+} from "@/features/settings/settingsStore";
+import { BellRing, ChefHat, Clock, Settings, Package, Search, Users, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -67,6 +75,10 @@ export default function DiscoverScreen() {
   const [featuredDish, setFeaturedDish] = useState<Dish>(DISHES[0]);
   const [randomModalVisible, setRandomModalVisible] = useState(false);
   const [randomPick, setRandomPick] = useState<Dish>(DISHES[0]);
+  const [setupStep, setSetupStep] = useState<"allergies" | "notification" | null>(null);
+  const [setupAllergies, setSetupAllergies] = useState<string[]>([]);
+  const [notifStatus, setNotifStatus] = useState<string | null>(null);
+  const [savingSetup, setSavingSetup] = useState(false);
 
   const loadDishes = useCallback(async () => {
     try {
@@ -130,6 +142,75 @@ export default function DiscoverScreen() {
       return matchesCategory && matchesQuery;
     });
   }, [activeCategory, query, allDishes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const settings = await loadSettings();
+        if (!cancelled && settings.hasOnboarded && !settings.hasSeenSetupPrompt) {
+          setSetupAllergies(settings.allergies ?? []);
+          setSetupStep("allergies");
+        }
+      } catch (e) {
+        console.warn("Failed to load setup prompt state", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleSetupAllergy = (item: string) => {
+    setSetupAllergies((prev) =>
+      prev.includes(item) ? prev.filter((a) => a !== item) : [...prev, item],
+    );
+  };
+
+  const requestNotificationReminder = async () => {
+    try {
+      const result = await Notifications.requestPermissionsAsync();
+      const granted = result.granted || result.status === "granted";
+      setNotifStatus(granted ? "enabled" : "denied");
+    } catch (e) {
+      console.warn("Notification permission failed", e);
+      setNotifStatus("unavailable");
+    }
+  };
+
+  const finishAllergySetup = async (save: boolean) => {
+    if (savingSetup) return;
+    setSavingSetup(true);
+    try {
+      const current = await loadSettings();
+      await saveSettings({
+        ...current,
+        allergies: save ? setupAllergies : current.allergies,
+      });
+      setSetupStep("notification");
+    } catch (e) {
+      console.warn("Failed to save allergies setup", e);
+    } finally {
+      setSavingSetup(false);
+    }
+  };
+
+  const finishNotificationSetup = async () => {
+    if (savingSetup) return;
+    setSavingSetup(true);
+    try {
+      const current = await loadSettings();
+      await saveSettings({
+        ...current,
+        hasSeenSetupPrompt: true,
+      });
+    } catch (e) {
+      console.warn("Failed to save notification setup", e);
+    } finally {
+      setSavingSetup(false);
+      setSetupStep(null);
+    }
+  };
 
   const pickRandomDish = () => {
     const pool = filteredDishes.length > 0 ? filteredDishes : allDishes;
@@ -460,6 +541,138 @@ export default function DiscoverScreen() {
           </View>
         </View>
       ) : null}
+
+      <Modal
+        visible={setupStep === "allergies"}
+        transparent
+        animationType="slide"
+        onRequestClose={() => void finishAllergySetup(false)}
+      >
+        <View style={styles.setupOverlay}>
+          <Pressable style={styles.setupBackdrop} onPress={() => void finishAllergySetup(false)} />
+          <View style={styles.setupSheet}>
+            <View style={styles.setupHandle} />
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <Text style={styles.setupEyebrow}>1 OF 2 • ALLERGIES</Text>
+              <Text style={styles.setupTitle}>Any allergies or food to avoid?</Text>
+              <Text style={styles.setupBody}>
+                Select what applies. Mau will avoid these when suggesting ulam.
+              </Text>
+
+              <View style={styles.setupSection}>
+                <Text style={styles.setupSectionTitle}>Choose allergies</Text>
+                <Text style={styles.setupSectionBody}>
+                  You can update this anytime in Settings.
+                </Text>
+                <View style={styles.setupPillsWrap}>
+                  {ALLERGY_OPTIONS.map((item) => {
+                    const active = setupAllergies.includes(item);
+                    return (
+                      <Pressable
+                        key={item}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => toggleSetupAllergy(item)}
+                        style={[styles.setupPill, active && styles.setupPillActive]}
+                      >
+                        <Text style={[styles.setupPillText, active && styles.setupPillTextActive]}>
+                          {item}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.setupActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void finishAllergySetup(false)}
+                  style={styles.setupSecondary}
+                  disabled={savingSetup}
+                >
+                  <Text style={styles.setupSecondaryText}>Skip</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void finishAllergySetup(true)}
+                  style={[styles.setupPrimary, savingSetup && styles.buttonDisabled]}
+                  disabled={savingSetup}
+                >
+                  <Text style={styles.setupPrimaryText}>{savingSetup ? "Saving..." : "Save & continue"}</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={setupStep === "notification"}
+        transparent
+        animationType="slide"
+        onRequestClose={() => void finishNotificationSetup()}
+      >
+        <View style={styles.setupOverlay}>
+          <Pressable style={styles.setupBackdrop} onPress={() => void finishNotificationSetup()} />
+          <View style={styles.setupSheet}>
+            <View style={styles.setupHandle} />
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <Text style={styles.setupEyebrow}>2 OF 2 • NOTIFICATIONS</Text>
+              <Text style={styles.setupTitle}>Remind me to plan meals</Text>
+              <Text style={styles.setupBody}>
+                Get gentle reminders so you never get stuck on “ano ulam?” again.
+              </Text>
+
+              <View style={styles.setupSection}>
+                <Text style={styles.setupSectionTitle}>Enable notifications</Text>
+                <Text style={styles.setupSectionBody}>
+                  Mau can remind you to plan meals and check your pantry.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Enable notifications"
+                  onPress={() => void requestNotificationReminder()}
+                  style={styles.notifButton}
+                >
+                  <BellRing color={colors.primary} size={18} />
+                  <Text style={styles.notifButtonText}>
+                    {notifStatus === "enabled"
+                      ? "Notifications enabled"
+                      : notifStatus === "denied"
+                        ? "Permission denied (tap to try again)"
+                        : notifStatus === "unavailable"
+                          ? "Notifications unavailable"
+                          : "Enable notifications"}
+                  </Text>
+                </Pressable>
+                {Platform.OS === "android" ? (
+                  <Text style={styles.notifHint}>Android will show a permission prompt.</Text>
+                ) : null}
+              </View>
+
+              <View style={styles.setupActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void finishNotificationSetup()}
+                  style={styles.setupSecondary}
+                  disabled={savingSetup}
+                >
+                  <Text style={styles.setupSecondaryText}>Not now</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void finishNotificationSetup()}
+                  style={[styles.setupPrimary, savingSetup && styles.buttonDisabled]}
+                  disabled={savingSetup}
+                >
+                  <Text style={styles.setupPrimaryText}>{savingSetup ? "Saving..." : "Done"}</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
@@ -920,6 +1133,154 @@ function createStyles(colors: AppColors) {
     fontSize: 14,
     fontWeight: "600",
     color: colors.secondary,
+  },
+  setupOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(15, 23, 23, 0.35)",
+  },
+  setupBackdrop: {
+    ...StyleSheet.absoluteFill,
+  },
+  setupSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 24,
+    maxHeight: "88%",
+    borderTopWidth: 1,
+    borderColor: colors.border,
+  },
+  setupHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: colors.border,
+    alignSelf: "center",
+    marginBottom: 16,
+  },
+  setupEyebrow: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    color: colors.secondary,
+    marginBottom: 8,
+  },
+  setupTitle: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "800",
+    color: colors.primary,
+    marginBottom: 8,
+  },
+  setupBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.textMuted,
+    marginBottom: 18,
+  },
+  setupSection: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+  },
+  setupSectionTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  setupSectionBody: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+    marginBottom: 14,
+  },
+  setupPillsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  setupPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  setupPillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  setupPillText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  setupPillTextActive: {
+    color: colors.white,
+  },
+  notifButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    alignSelf: "flex-start",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  notifButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  notifHint: {
+    marginTop: 10,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  setupActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  setupSecondary: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  setupSecondaryText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  setupPrimary: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  setupPrimaryText: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.white,
   },
   buttonDisabled: {
     opacity: 0.6,

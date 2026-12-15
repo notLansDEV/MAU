@@ -32,6 +32,8 @@ export type AppSettings = {
   notificationSoundUri: string | null;
   notificationSoundName: string | null;
   vibrateOnAlert: boolean;
+  hasOnboarded: boolean;
+  hasSeenSetupPrompt: boolean;
 };
 
 export const ALLERGY_OPTIONS = [
@@ -79,6 +81,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notificationSoundUri: null,
   notificationSoundName: null,
   vibrateOnAlert: true,
+  hasOnboarded: false,
+  hasSeenSetupPrompt: false,
 };
 
 const SETTINGS_KEY = "app.settings";

@@ -38,6 +38,7 @@ import {
 } from "react";
 import {
   Animated,
+  DeviceEventEmitter,
   Easing,
   Linking,
   Modal,
@@ -625,8 +626,17 @@ export default function SettingsScreen() {
     });
   };
 
-  const showWalkthrough = () => {
-    toast("Walkthrough will replay next time you open the app");
+  const showWalkthrough = async () => {
+    try {
+      const current = await loadSettings();
+      await saveSettings({
+        ...current,
+        hasOnboarded: false,
+      });
+      DeviceEventEmitter.emit("mau:onboarding-reset");
+    } catch {
+      toast.error("Could not open walkthrough");
+    }
   };
 
   const pickSound = async (kind: "timer" | "notification") => {
