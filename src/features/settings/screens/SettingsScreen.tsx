@@ -75,6 +75,7 @@ import {
   type ThemeMode,
 } from "@/features/settings/settingsStore";
 import { useTheme } from "@/theme/ThemeProvider";
+import { Skeleton } from "@/components/Skeleton";
 
 const GITHUB_REPO = "https://github.com/notLansDEV/MAU";
 const GITHUB_RELEASES = `${GITHUB_REPO}/releases`;
@@ -339,6 +340,8 @@ export default function SettingsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const hydrated = useRef(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false);
 
   const [budgetSheetVisible, setBudgetSheetVisible] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState(
@@ -372,10 +375,17 @@ export default function SettingsScreen() {
     useCallback(() => {
       let cancelled = false;
       (async () => {
-        const loaded = await loadSettings();
-        if (cancelled) return;
-        setSettings(loaded);
-        hydrated.current = true;
+        try {
+          const loaded = await loadSettings();
+          if (cancelled) return;
+          setSettings(loaded);
+          hydrated.current = true;
+        } finally {
+          if (!cancelled && !initialLoadDone.current) {
+            initialLoadDone.current = true;
+            setInitialLoading(false);
+          }
+        }
       })();
       return () => {
         cancelled = true;
@@ -747,7 +757,17 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.kusinaCard}>
+        {initialLoading ? (
+          <View style={{ gap: 14 }}>
+            <Skeleton height={96} radius={20} />
+            <Skeleton height={52} radius={16} />
+            <Skeleton height={180} radius={20} />
+            <Skeleton height={140} radius={20} />
+            <Skeleton height={140} radius={20} />
+          </View>
+        ) : (
+          <>
+            <View style={styles.kusinaCard}>
           <View style={styles.kusinaIcon}>
             <ChefHat color={colors.white} size={26} />
           </View>
@@ -1233,6 +1253,8 @@ export default function SettingsScreen() {
           </Pressable>
           <Text style={styles.copyright}>© 2026 LansDEV</Text>
         </View>
+          </>
+        )}
       </ScrollView>
 
       <BottomSheet

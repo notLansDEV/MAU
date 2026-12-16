@@ -35,15 +35,17 @@ import {
   SECTION_META,
 } from "@/features/budget/constants";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, setSetting } from "@/features/settings/settingsStore";
+import { Skeleton } from "@/components/Skeleton";
 
 export default function BudgetScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false);
   const [entries, setEntriesLocal] = useState<Entry[]>(entriesStore.get());
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setEntriesLocal(entriesStore.get()); }); return () => { unsub(); }; }, []);
-  useFocusEffect(useCallback(() => { entriesStore.load(); }, []));
   const setEntries = (next: Entry[] | ((prev: Entry[]) => Entry[])) => entriesStore.set(next);
   const [entriesVisible, setEntriesVisible] = useState(false);
   const entriesAnim = useMemo(() => new Animated.Value(0), []);
@@ -145,10 +147,16 @@ export default function BudgetScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => {
-    void entriesStore.load();
-    void loadCustomCategories();
-    void loadPlannedWeek();
-    void loadWeeklyBudget();
+    void (async () => {
+      try {
+        await Promise.all([entriesStore.load(), loadCustomCategories(), loadPlannedWeek(), loadWeeklyBudget()]);
+      } finally {
+        if (!initialLoadDone.current) {
+          initialLoadDone.current = true;
+          setInitialLoading(false);
+        }
+      }
+    })();
   }, [loadCustomCategories, loadPlannedWeek, loadWeeklyBudget]));
   const customizeAnim = useMemo(() => new Animated.Value(0), []);
   const customizeDragY = useMemo(() => new Animated.Value(0), []);
@@ -638,6 +646,23 @@ export default function BudgetScreen() {
           </View>
         </View>
 
+        {initialLoading ? (
+          <View style={{ gap: 16, marginTop: 4 }}>
+            <View style={styles.progressCard}>
+              <Skeleton width={90} height={34} radius={17} style={{ alignSelf: "flex-end" }} />
+              <View style={{ alignItems: "center", marginTop: 10 }}>
+                <Skeleton width={220} height={220} radius={110} />
+              </View>
+              <View style={{ flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 18 }}>
+                <Skeleton width={90} height={36} radius={18} />
+                <Skeleton width={90} height={36} radius={18} />
+              </View>
+            </View>
+            <Skeleton height={96} radius={20} />
+            <Skeleton height={140} radius={20} />
+          </View>
+        ) : (
+          <>
         <View style={styles.progressCard}>
           <Pressable style={styles.targetButton} accessibilityRole="button" accessibilityLabel="Set budget target" onPress={openTargetModal}>
             <Target color={colors.primary} size={16} />
@@ -785,6 +810,8 @@ export default function BudgetScreen() {
             <Text style={styles.dishTotalValue}>₱{dishesTotal.toLocaleString("en-PH")}</Text>
           </View>
         </View>
+          </>
+        )}
       </ScrollView>
 
       <Modal visible={addModalVisible} transparent animationType="none" onRequestClose={closeAddModal}>

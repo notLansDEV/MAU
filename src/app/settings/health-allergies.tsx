@@ -23,6 +23,7 @@ import {
   type AppSettings,
 } from "@/features/settings/settingsStore";
 import { toast } from "sonner-native";
+import { Skeleton } from "@/components/Skeleton";
 
 const isNewArchitecture = Boolean(
   (globalThis as { nativeFabricUIManager?: unknown }).nativeFabricUIManager,
@@ -82,14 +83,19 @@ export default function HealthAllergiesScreen() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [customIngredient, setCustomIngredient] = useState("");
   const hydrated = useRef(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const loaded = await loadSettings();
-      if (cancelled) return;
-      setSettings(loaded);
-      hydrated.current = true;
+      try {
+        const loaded = await loadSettings();
+        if (cancelled) return;
+        setSettings(loaded);
+        hydrated.current = true;
+      } finally {
+        if (!cancelled) setInitialLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -197,6 +203,15 @@ export default function HealthAllergiesScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {initialLoading ? (
+          <View style={{ gap: 14 }}>
+            <Skeleton height={28} width="50%" radius={8} />
+            <Skeleton height={220} radius={20} />
+            <Skeleton height={28} width="40%" radius={8} />
+            <Skeleton height={180} radius={20} />
+          </View>
+        ) : (
+          <>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Food Allergies</Text>
           {selectedCount > 0 ? (
@@ -366,6 +381,8 @@ export default function HealthAllergiesScreen() {
           <Check color={colors.white} size={18} strokeWidth={2.5} />
           <Text style={styles.saveButtonText}>Save Preferences</Text>
         </Pressable>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

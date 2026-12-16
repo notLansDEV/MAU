@@ -19,7 +19,7 @@ import {
   Wallet,
   X,
 } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Modal,
@@ -40,6 +40,7 @@ import { SECTION_META, BUDGET_ICONS } from "@/features/budget/constants";
 import type { Entry } from "@/features/budget/types";
 import { listCustomCategories } from "@/db/repo";
 import { DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
+import { Skeleton } from "@/components/Skeleton";
 
 type Kind = "add" | "minus";
 
@@ -69,6 +70,8 @@ export default function BudgetHistoryScreen() {
   const [storeEntries, setStoreEntries] = useState<Entry[]>(entriesStore.get());
   const [customCats, setCustomCats] = useState<any[]>([]);
   const [baseBudget, setBaseBudget] = useState<number>(DEFAULT_SETTINGS.weeklyBudget);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false);
 
   useEffect(() => { const unsub = entriesStore.subscribe(() => { setStoreEntries(entriesStore.get()); }); return () => { unsub(); }; }, []);
   const loadExtras = useCallback(async () => {
@@ -80,6 +83,11 @@ export default function BudgetHistoryScreen() {
       }
     } catch (e) {
       console.warn("Failed to load history extras", e);
+    } finally {
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true;
+        setInitialLoading(false);
+      }
     }
   }, []);
   useFocusEffect(useCallback(() => { void entriesStore.load(); void loadExtras(); }, [loadExtras]));
@@ -295,12 +303,18 @@ export default function BudgetHistoryScreen() {
           </View>
         ) : null}
 
-        {filtered.length === 0 ? (
+        {initialLoading ? (
+          <View style={{ gap: 10, marginTop: 8 }}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={`history-skel-${i}`} height={72} radius={16} />
+            ))}
+          </View>
+        ) : filtered.length === 0 ? (
           <View style={{ paddingVertical: 28, alignItems: "center" }}>
             <Text style={{ color: colors.textMuted, fontSize: 14, fontWeight: "500" }}>No budget entries yet.</Text>
           </View>
         ) : null}
-        {grouped.map(([date, list]) => {
+        {!initialLoading && grouped.map(([date, list]) => {
           const dayAdd = list.filter((i) => i.kind === "add").reduce((sum, i) => sum + i.amount, 0);
           const dayMinus = list.filter((i) => i.kind === "minus").reduce((sum, i) => sum + i.amount, 0);
           return (

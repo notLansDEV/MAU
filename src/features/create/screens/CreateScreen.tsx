@@ -29,6 +29,7 @@ import { entriesStore } from "@/features/budget/entriesStore";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { getDishById } from "@/data/dishes";
 import { toast } from "sonner-native";
+import { Skeleton } from "@/components/Skeleton";
 
 type CreateTab = "Ingredients" | "Cooking Steps";
 
@@ -325,6 +326,7 @@ export default function CreateScreen() {
   const { editDishId, templateDishId, returnTo } = useLocalSearchParams<{ editDishId?: string; templateDishId?: string; returnTo?: string }>();
   const [editingDishId, setEditingDishId] = useState<string | null>(null);
   const [returnToPath, setReturnToPath] = useState<string | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
   const [dishName, setDishName] = useState("");
   const [coverImageUri, setCoverImageUri] = useState("");
   const [saving, setSaving] = useState(false);
@@ -563,6 +565,7 @@ export default function CreateScreen() {
     const id = typeof editDishId === "string" ? editDishId : "";
     if (!id) return;
     let cancelled = false;
+    setEditLoading(true);
     (async () => {
       try {
         const row = await getDish(id);
@@ -614,6 +617,8 @@ export default function CreateScreen() {
         router.setParams({ editDishId: undefined, returnTo: undefined } as any);
       } catch (e) {
         console.warn("Failed to load dish for editing", e);
+      } finally {
+        if (!cancelled) setEditLoading(false);
       }
     })();
     return () => {
@@ -1048,6 +1053,16 @@ export default function CreateScreen() {
           </View>
         </View>
 
+        {editLoading ? (
+          <View style={{ gap: 14, marginTop: 8 }}>
+            <Skeleton width="55%" height={28} />
+            <Skeleton height={220} radius={20} />
+            <Skeleton height={56} radius={14} />
+            <Skeleton height={140} radius={20} />
+            <Skeleton height={140} radius={20} />
+          </View>
+        ) : (
+          <>
         <Text style={styles.pageTitle}>Add Family Recipe</Text>
 
         <View style={styles.photoCard}>
@@ -1297,6 +1312,8 @@ export default function CreateScreen() {
           <UtensilsCrossed color={colors.white} size={18} />
           <Text style={styles.saveButtonText}>{saving ? "Saving..." : editingDishId ? "Update Ulam" : "Save Ulam"}</Text>
         </Pressable>
+          </>
+        )}
         </ScrollView>
       </KeyboardAvoidingView>
 

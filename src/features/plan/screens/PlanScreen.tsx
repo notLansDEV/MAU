@@ -37,6 +37,7 @@ import { listDishes, listPlannedMeals, listStockItems, upsertPlannedMeal } from 
 import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
+import { Skeleton } from "@/components/Skeleton";
 
 type MealType = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
@@ -229,6 +230,8 @@ export default function PlanScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedDayKey, setSelectedDayKey] = useState(TODAY_KEY);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false);
   const [dbDishes, setDbDishes] = useState<Dish[]>([]);
   const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
   const [pantryNames, setPantryNames] = useState<Set<string>>(new Set());
@@ -353,6 +356,11 @@ export default function PlanScreen() {
       setPlannedOverrides(overrides);
     } catch (e) {
       console.warn("Failed to load plan data", e);
+    } finally {
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true;
+        setInitialLoading(false);
+      }
     }
   }, []);
 
@@ -579,7 +587,21 @@ export default function PlanScreen() {
         </View>
 
         <View style={styles.mealSections}>
-          {MEAL_ORDER.map((mealType) => {
+          {initialLoading
+            ? MEAL_ORDER.map((mealType) => (
+                <View key={mealType} style={styles.mealSection}>
+                  <View style={styles.mealRow}>
+                    <Skeleton width={52} height={52} radius={14} />
+                    <View style={styles.mealContent}>
+                      <Skeleton width={64} height={12} />
+                      <Skeleton width="72%" height={18} style={{ marginTop: 8 }} />
+                      <Skeleton width="48%" height={12} style={{ marginTop: 8 }} />
+                    </View>
+                    <Skeleton width={36} height={36} radius={18} />
+                  </View>
+                </View>
+              ))
+            : MEAL_ORDER.map((mealType) => {
             const meal =
               meals.find((item) => item.meal === mealType) ??
               ({

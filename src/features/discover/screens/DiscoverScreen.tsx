@@ -31,6 +31,7 @@ import { entriesStore } from "@/features/budget/entriesStore";
 import { listDishes, listStockItems } from "@/db/repo";
 import { applyPantryToDish, mapDishRowToDish } from "@/data/dishMapper";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { Skeleton } from "@/components/Skeleton";
 
 // Dish data is shared from @/data/dishes
 
@@ -77,6 +78,8 @@ export default function DiscoverScreen() {
   const [setupAllergies, setSetupAllergies] = useState<string[]>([]);
   const [notifStatus, setNotifStatus] = useState<string | null>(null);
   const [savingSetup, setSavingSetup] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false);
 
   const loadDishes = useCallback(async () => {
     try {
@@ -100,6 +103,11 @@ export default function DiscoverScreen() {
       }
     } catch (e) {
       console.warn("Failed to load dishes", e);
+    } finally {
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true;
+        setInitialLoading(false);
+      }
     }
   }, []);
 
@@ -347,7 +355,25 @@ export default function DiscoverScreen() {
         </View>
 
         <View style={styles.cards}>
-          {filteredDishes.map((dish) => (
+          {initialLoading
+            ? [0, 1, 2].map((i) => (
+                <View key={`skeleton-${i}`} style={styles.card}>
+                  <Skeleton height={180} radius={0} />
+                  <View style={styles.cardBody}>
+                    <View style={styles.cardTitleRow}>
+                      <Skeleton width="62%" height={20} />
+                      <Skeleton width={52} height={20} />
+                    </View>
+                    <Skeleton width="92%" height={13} style={{ marginTop: 6 }} />
+                    <Skeleton width="74%" height={13} style={{ marginTop: 6 }} />
+                    <View style={{ flexDirection: "row", gap: 14, marginTop: 10 }}>
+                      <Skeleton width={72} height={14} />
+                      <Skeleton width={90} height={14} />
+                    </View>
+                  </View>
+                </View>
+              ))
+            : filteredDishes.map((dish) => (
             <Pressable
               key={dish.id}
               style={styles.card}
@@ -382,7 +408,7 @@ export default function DiscoverScreen() {
                         styles.pantryBadgeTextComplete,
                     ]}
                   >
-                    {dish.pantryHave}/{dish.pantryTotal} in stock
+                    {dish.pantryHave}/{dish.pantryTotal} In Stock
                   </Text>
                 </View>
               </View>

@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { ArrowLeft, Clock, Pencil, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react-native";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -21,6 +21,7 @@ import { deleteDish, listDishes } from "@/db/repo";
 import { getHiddenBuiltinDishIds, hideBuiltinDish } from "@/features/dishes/builtinDishStore";
 import { useTheme } from "@/theme/ThemeProvider";
 import { toast } from "sonner-native";
+import { Skeleton } from "@/components/Skeleton";
 
 type DishListItem = Dish & { source: "built-in" | "custom" };
 
@@ -35,6 +36,8 @@ export default function AllDishesScreen() {
   const [customDishes, setCustomDishes] = useState<DishListItem[]>([]);
   const [hiddenBuiltinIds, setHiddenBuiltinIds] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<DishListItem | null>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false as boolean);
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +48,11 @@ export default function AllDishesScreen() {
       console.warn("Failed to load dishes", e);
       setCustomDishes([]);
       setHiddenBuiltinIds([]);
+    } finally {
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true;
+        setInitialLoading(false);
+      }
     }
   }, []);
 
@@ -166,7 +174,18 @@ export default function AllDishesScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + 96 }]}
         showsVerticalScrollIndicator={false}
       >
-        {filtered.length === 0 ? (
+        {initialLoading ? (
+          [0, 1, 2, 3, 4].map((i) => (
+            <View key={`dish-skel-${i}`} style={styles.card}>
+              <Skeleton width={96} height={96} radius={16} />
+              <View style={{ flex: 1, gap: 8, paddingVertical: 4 }}>
+                <Skeleton width="70%" height={18} />
+                <Skeleton width="45%" height={12} />
+                <Skeleton width="55%" height={12} />
+              </View>
+            </View>
+          ))
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyState}>
             <UtensilsCrossed color={colors.textMuted} size={28} />
             <Text style={styles.emptyTitle}>No dishes found</Text>

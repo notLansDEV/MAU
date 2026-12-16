@@ -56,6 +56,7 @@ import type { PalengkeItem, StockCategory, StockItem, StockStatus, StorageLocati
 import { getAmountStep, getPremadeAmountOptions, makeId, mapStorageToCategory, statusStyle } from "@/features/pantry/utils";
 import { listPalengkeItems, listStockItems, replacePalengkeItems, replaceStockItems } from "@/db/repo";
 import { INGREDIENT_PLACEHOLDER } from "@/constants/placeholders";
+import { Skeleton } from "@/components/Skeleton";
 
 export default function PantryScreen() {
   const { colors } = useTheme();
@@ -77,6 +78,8 @@ export default function PantryScreen() {
   const skipNextPalengkePersist = useRef(true);
   const expiryAlertShownRef = useRef(false);
   const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const initialLoadDone = useRef(false);
 
   const loadPantry = useCallback(async () => {
     try {
@@ -109,6 +112,11 @@ export default function PantryScreen() {
       hydratedRef.current = true;
     } catch (e) {
       console.warn("Failed to load pantry", e);
+    } finally {
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true;
+        setInitialLoading(false);
+      }
     }
   }, []);
 
@@ -934,7 +942,20 @@ export default function PantryScreen() {
             </View>
 
             <View style={styles.stockList}>
-              {filteredStock.length === 0 ? (
+              {initialLoading ? (
+                [0, 1, 2, 3].map((i) => (
+                  <View key={`stock-skel-${i}`} style={styles.stockCard}>
+                    <View style={styles.stockTopRow}>
+                      <Skeleton width={56} height={56} radius={14} />
+                      <View style={{ flex: 1, gap: 8 }}>
+                        <Skeleton width="60%" height={16} />
+                        <Skeleton width="38%" height={12} />
+                      </View>
+                      <Skeleton width={72} height={28} radius={14} />
+                    </View>
+                  </View>
+                ))
+              ) : filteredStock.length === 0 ? (
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyStateText}>
                     {stockSearch.trim() ? "No matching ingredients" : "No items"}
@@ -1065,7 +1086,18 @@ export default function PantryScreen() {
                 setReceiptHeight(e.nativeEvent.layout.height);
               }}
             >
-              {filteredPalengke.length === 0 ? (
+              {initialLoading ? (
+                [0, 1, 2, 3].map((i) => (
+                  <View key={`palengke-skel-${i}`} style={styles.receiptItem}>
+                    <Skeleton width={22} height={22} radius={11} />
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <Skeleton width="55%" height={15} />
+                      <Skeleton width="35%" height={12} />
+                    </View>
+                    <Skeleton width={52} height={16} />
+                  </View>
+                ))
+              ) : filteredPalengke.length === 0 ? (
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyStateText}>No items</Text>
                 </View>

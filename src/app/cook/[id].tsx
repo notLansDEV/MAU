@@ -19,6 +19,7 @@ import { deductPantryForIngredients } from "@/features/pantry/pantryActions";
 import { loadSettings } from "@/features/settings/settingsStore";
 import { useTheme } from "@/theme/ThemeProvider";
 import { eq } from "drizzle-orm";
+import { Skeleton } from "@/components/Skeleton";
 
 type CookStep = { text: string; durationMinutes?: number };
 
@@ -433,9 +434,24 @@ export default function CookScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
-        <View style={styles.centerState}>
-          <Text style={styles.stateText}>Loading cooking mode...</Text>
+        <View style={styles.topBar}>
+          <View style={styles.topBarLeft}>
+            <View style={styles.closeButton} />
+            <Skeleton width={120} height={20} />
+          </View>
         </View>
+        <View style={styles.divider} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <Skeleton width="45%" height={14} />
+          <Skeleton width="80%" height={34} style={{ marginTop: 12 }} />
+          <Skeleton width="55%" height={14} style={{ marginTop: 10 }} />
+          <View style={{ marginTop: 28, gap: 12 }}>
+            <Skeleton width="100%" height={72} radius={18} />
+            <Skeleton width="100%" height={72} radius={18} />
+            <Skeleton width="100%" height={72} radius={18} />
+            <Skeleton width="100%" height={72} radius={18} />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }

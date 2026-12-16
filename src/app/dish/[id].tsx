@@ -26,6 +26,7 @@ import { listStockItems } from "@/db/repo";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { syncMissingIngredientsToPalengke } from "@/features/pantry/pantryActions";
 import { eq } from "drizzle-orm";
+import { Skeleton } from "@/components/Skeleton";
 
 type DetailTab = "Ingredients" | "Steps";
 
@@ -123,12 +124,31 @@ export default function DishDetailScreen() {
           <Pressable style={styles.backButton} onPress={() => router.back()}>
             <ChevronLeft color={colors.text} size={24} />
           </Pressable>
-          <Text style={styles.navTitle} numberOfLines={1}>Dish</Text>
+          <Skeleton width={140} height={20} />
           <View style={styles.backButton} />
         </View>
-        <View style={styles.container}>
-          <Text style={styles.notFound}>Loading dish...</Text>
-        </View>
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }} showsVerticalScrollIndicator={false}>
+          <Skeleton height={280} radius={0} />
+          <View style={styles.content}>
+            <View style={styles.titleRow}>
+              <Skeleton width="65%" height={30} />
+              <Skeleton width={72} height={30} />
+            </View>
+            <Skeleton width="95%" height={14} style={{ marginTop: 10 }} />
+            <Skeleton width="80%" height={14} style={{ marginTop: 6 }} />
+            <View style={[styles.statsRow, { marginTop: 18 }]}>
+              <Skeleton width={90} height={18} />
+              <Skeleton width={90} height={18} />
+              <Skeleton width={90} height={18} />
+            </View>
+            <View style={[styles.section, { marginTop: 20 }]}>
+              <Skeleton width={120} height={18} />
+              <Skeleton width="100%" height={54} radius={14} style={{ marginTop: 12 }} />
+              <Skeleton width="100%" height={54} radius={14} style={{ marginTop: 10 }} />
+              <Skeleton width="100%" height={54} radius={14} style={{ marginTop: 10 }} />
+            </View>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
