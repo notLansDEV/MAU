@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react-native";
 import { toast } from "sonner-native";
+import { syncMissingIngredientsForPlannedMeals } from "@/features/pantry/pantryActions";
 import {
   useCallback,
   useEffect,
@@ -981,9 +982,22 @@ export default function SettingsScreen() {
             title="Auto-sync missing items to Palengke"
             description="Add missing recipe ingredients automatically"
             checked={settings.autoSyncPalengke}
-            onPress={() =>
-              update("autoSyncPalengke", !settings.autoSyncPalengke)
-            }
+            onPress={() => {
+              const next = !settings.autoSyncPalengke;
+              update("autoSyncPalengke", next);
+              if (next) {
+                void (async () => {
+                  try {
+                    const result = await syncMissingIngredientsForPlannedMeals({ force: true });
+                    if (result.added > 0) {
+                      toast.success(`Synced ${result.added} missing item${result.added === 1 ? "" : "s"} to Palengke`);
+                    }
+                  } catch (e) {
+                    console.warn("Auto-sync failed", e);
+                  }
+                })();
+              }
+            }}
           />
         </View>
 

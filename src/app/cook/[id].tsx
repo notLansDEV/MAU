@@ -248,8 +248,9 @@ export default function CookScreen() {
     void showTimerFinishedNotification();
 
     if (vibrateOnAlertRef.current) {
-      Vibration.cancel();
-      Vibration.vibrate([0, 500, 200, 500], true);
+      // Repeating pattern: wait, vibrate, pause, vibrate...
+      // (No cancel() before vibrate — on some Android/Expo Go builds cancel() can race and drop the vibration.)
+      Vibration.vibrate([0, 600, 300, 600, 300, 600], true);
     }
 
     const uri = timerSoundUriRef.current;

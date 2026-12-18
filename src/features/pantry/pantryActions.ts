@@ -1,4 +1,4 @@
-import { listPalengkeItems, listStockItems, upsertPalengkeItem, upsertStockItem } from "@/db/repo";
+import { listDishes, listPalengkeItems, listPlannedMeals, listStockItems, upsertPalengkeItem, upsertStockItem } from "@/db/repo";
 import { loadSettings } from "@/features/settings/settingsStore";
 import type { Ingredient } from "@/data/dishes";
 
@@ -96,6 +96,36 @@ export async function syncMissingIngredientsToPalengke(
     });
     palengkeNames.add(n);
     added++;
+  }
+
+  return { added, skipped: null as null };
+}
+
+export async function syncMissingIngredientsForPlannedMeals(options?: { force?: boolean }) {
+  const settings = await loadSettings();
+  if (!settings.autoSyncPalengke && !options?.force) {
+    return { added: 0, skipped: "disabled" as const };
+  }
+
+  const [plannedRows, dishRows] = await Promise.all([listPlannedMeals(), listDishes()]);
+  const dishById = new Map(dishRows.map((d) => [d.id, d]));
+  let added = 0;
+
+  for (const meal of plannedRows) {
+    if (!meal.dishId) continue;
+    const dish = dishById.get(meal.dishId);
+    if (!dish) continue;
+
+    let ingredients: Ingredient[] = [];
+    try {
+      const parsed = JSON.parse(dish.ingredients);
+      ingredients = Array.isArray(parsed) ? (parsed as Ingredient[]) : [];
+    } catch {
+      ingredients = [];
+    }
+
+    const result = await syncMissingIngredientsToPalengke(ingredients, dish.name, { force: !!options?.force });
+    added += result.added;
   }
 
   return { added, skipped: null as null };

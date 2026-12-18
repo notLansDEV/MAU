@@ -36,6 +36,7 @@ import Svg, { Path } from "react-native-svg";
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { toast } from "sonner-native";
+import { sendReminderNotification } from "@/features/notifications/alerts";
 import { getSetting, DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
 import { getDaysUntilExpiry } from "@/features/pantry/pantryActions";
 import { entriesStore } from "@/features/budget/entriesStore";
@@ -101,7 +102,10 @@ export default function PantryScreen() {
           expiryAlertShownRef.current = true;
           const names = soon.slice(0, 2).map((s) => s.name).join(", ");
           const more = soon.length > 2 ? ` +${soon.length - 2} more` : "";
-          toast.warning(`Expiring soon: ${names}${more}`);
+          await sendReminderNotification({
+            title: "Expiring soon",
+            body: `${names}${more} ${soon.length === 1 ? "is" : "are"} expiring within 2 days.`,
+          });
         }
       }
 

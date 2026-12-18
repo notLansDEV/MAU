@@ -21,6 +21,7 @@ import Svg, { Circle, G, Line } from "react-native-svg";
 import { type AppColors } from "@/constants/colors";
 import { useTheme } from "@/theme/ThemeProvider";
 import { toast } from "sonner-native";
+import { sendReminderNotification } from "@/features/notifications/alerts";
 
 import type { Entry, EntryChange, MarketSection } from "@/features/budget/types";
 import { entriesStore } from "@/features/budget/entriesStore";
@@ -533,7 +534,10 @@ export default function BudgetScreen() {
         if (!enabled) return;
         if (weeklyBudget > 0 && totalSpent >= weeklyBudget * 0.8 && !budgetAlertShownRef.current) {
           budgetAlertShownRef.current = true;
-          toast.warning("Budget alert: you've used 80% of your weekly budget");
+          await sendReminderNotification({
+            title: "Budget alert",
+            body: "You've used 80% of your weekly budget.",
+          });
         }
         if (weeklyBudget > 0 && totalSpent < weeklyBudget * 0.8) {
           budgetAlertShownRef.current = false;
