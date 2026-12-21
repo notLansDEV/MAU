@@ -141,6 +141,7 @@ export async function deleteBudgetEntry(id: string) {
 }
 
 export async function replaceBudgetEntries(rows: NewBudgetEntryRow[]) {
+  await db.delete(budgetChanges);
   await db.delete(budgetEntries);
   if (rows.length) await db.insert(budgetEntries).values(rows);
 }
@@ -151,6 +152,11 @@ export async function listBudgetChanges() {
 
 export async function createBudgetChange(row: NewBudgetChangeRow) {
   await db.insert(budgetChanges).values(row);
+}
+
+export async function replaceBudgetChanges(rows: NewBudgetChangeRow[]) {
+  await db.delete(budgetChanges);
+  if (rows.length) await db.insert(budgetChanges).values(rows);
 }
 
 export async function listCustomCategories() {

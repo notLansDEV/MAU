@@ -44,6 +44,7 @@ import {
   Linking,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -55,12 +56,14 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { type AppColors } from "@/constants/colors";
 import {
+  listBudgetChanges,
   listBudgetEntries,
   listCustomCategories,
   listDishes,
   listPalengkeItems,
   listPlannedMeals,
   listStockItems,
+  replaceBudgetChanges,
   replaceBudgetEntries,
   replaceCustomCategories,
   replaceDishes,
@@ -487,42 +490,80 @@ export default function SettingsScreen() {
     return Number.isNaN(d.getTime()) ? new Date() : d;
   };
 
+  const buildBackupPayload = async () => {
+    const now = new Date();
+    const [
+      dishesRows,
+      stockRows,
+      palengkeRows,
+      budgetRows,
+      budgetChangeRows,
+      plannedRows,
+      customCategoryRows,
+    ] = await Promise.all([
+      listDishes(),
+      listStockItems(),
+      listPalengkeItems(),
+      listBudgetEntries(),
+      listBudgetChanges(),
+      listPlannedMeals(),
+      listCustomCategories(),
+    ]);
+    return {
+      app: "MAU",
+      version: Constants.expoConfig?.version ?? "1.0.0",
+      createdAt: now.toISOString(),
+      includeCoverPhotos: settings.includeCoverPhotos,
+      settings,
+      data: {
+        dishes: dishesRows,
+        stockItems: stockRows,
+        palengkeItems: palengkeRows,
+        budgetEntries: budgetRows,
+        budgetChanges: budgetChangeRows,
+        plannedMeals: plannedRows,
+        customCategories: customCategoryRows,
+      },
+    };
+  };
+
   const handleBackup = async () => {
     if (backupBusy) return;
     setBackupBusy(true);
     try {
-      const now = new Date();
-      const [dishesRows, stockRows, palengkeRows, budgetRows, plannedRows, customCategoryRows] = await Promise.all([
-        listDishes(),
-        listStockItems(),
-        listPalengkeItems(),
-        listBudgetEntries(),
-        listPlannedMeals(),
-        listCustomCategories(),
-      ]);
-      const payload = {
-        app: "MAU",
-        version: Constants.expoConfig?.version ?? "1.0.0",
-        createdAt: now.toISOString(),
-        includeCoverPhotos: settings.includeCoverPhotos,
-        settings,
-        data: {
-          dishes: dishesRows,
-          stockItems: stockRows,
-          palengkeItems: palengkeRows,
-          budgetEntries: budgetRows,
-          plannedMeals: plannedRows,
-          customCategories: customCategoryRows,
-        },
-      };
+      const payload = await buildBackupPayload();
       const json = JSON.stringify(payload);
+      const now = new Date();
+      const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      const fileName = `mau-backup-${stamp}.json`;
+
+      // Always keep a local copy for quick in-app recovery.
       const directory = FileSystem.documentDirectory;
       if (directory) {
-        await FileSystem.writeAsStringAsync(
-          `${directory}mau-kusina-bundle.json`,
-          json,
-        );
+        await FileSystem.writeAsStringAsync(`${directory}mau-kusina-bundle.json`, json);
       }
+
+      let exported = false;
+      if (Platform.OS === "android") {
+        const permissions =
+          await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        if (permissions.granted) {
+          const uri = await FileSystem.StorageAccessFramework.createFileAsync(
+            permissions.directoryUri,
+            fileName,
+            "application/json",
+          );
+          await FileSystem.writeAsStringAsync(uri, json);
+          exported = true;
+        }
+      } else {
+        // iOS/other: write a dated copy to the documents directory (visible in Files when sharing is enabled).
+        if (directory) {
+          await FileSystem.writeAsStringAsync(`${directory}${fileName}`, json);
+          exported = true;
+        }
+      }
+
       const sizeMb = Math.max(0.1, Math.round((json.length / (1024 * 1024)) * 10) / 10);
       const next: AppSettings = {
         ...settings,
@@ -531,7 +572,11 @@ export default function SettingsScreen() {
       };
       setSettings(next);
       await saveSettings(next);
-      toast.success(`Backup saved locally (${sizeMb.toFixed(1)} MB)`);
+      toast.success(
+        exported
+          ? `Backup exported (${sizeMb.toFixed(1)} MB)`
+          : `Backup saved locally (${sizeMb.toFixed(1)} MB)`,
+      );
     } catch {
       toast.error("Backup failed");
     } finally {
@@ -539,57 +584,142 @@ export default function SettingsScreen() {
     }
   };
 
-  const restoreSettings = async () => {
+  const applyBackupData = async (parsed: { settings?: Partial<AppSettings>; data?: any }) => {
+    if (!parsed || typeof parsed !== "object" || !parsed.settings) {
+      throw new Error("Invalid bundle");
+    }
+    const restored = { ...DEFAULT_SETTINGS, ...parsed.settings };
+    setSettings(restored);
+    await saveSettings(restored);
+    setThemeMode(restored.themeMode);
+    setAutoRotate(restored.autoRotate);
+
+    const data = parsed.data ?? {};
+    if (Array.isArray(data.dishes)) {
+      await replaceDishes(
+        data.dishes.map((r: any) => ({
+          ...r,
+          createdAt: toDate(r.createdAt),
+          updatedAt: toDate(r.updatedAt),
+        })),
+      );
+    }
+    if (Array.isArray(data.stockItems)) {
+      await replaceStockItems(
+        data.stockItems.map((r: any) => ({
+          ...r,
+          createdAt: toDate(r.createdAt),
+          updatedAt: toDate(r.updatedAt),
+        })),
+      );
+    }
+    if (Array.isArray(data.palengkeItems)) {
+      await replacePalengkeItems(
+        data.palengkeItems.map((r: any) => ({
+          ...r,
+          createdAt: toDate(r.createdAt),
+          updatedAt: toDate(r.updatedAt),
+        })),
+      );
+    }
+    if (Array.isArray(data.budgetEntries)) {
+      await replaceBudgetEntries(
+        data.budgetEntries.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })),
+      );
+    }
+    if (Array.isArray(data.budgetChanges)) {
+      await replaceBudgetChanges(
+        data.budgetChanges.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })),
+      );
+    }
+    if (Array.isArray(data.plannedMeals)) {
+      await replacePlannedMeals(
+        data.plannedMeals.map((r: any) => ({
+          ...r,
+          createdAt: toDate(r.createdAt),
+          updatedAt: toDate(r.updatedAt),
+        })),
+      );
+    }
+    if (Array.isArray(data.customCategories)) {
+      await replaceCustomCategories(
+        data.customCategories.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })),
+      );
+    }
+  };
+
+  const readUriAsString = async (uri: string) => {
     try {
-      const directory = FileSystem.documentDirectory;
-      const path = directory ? `${directory}mau-kusina-bundle.json` : "";
-      if (!path) throw new Error("No storage");
-      const info = await FileSystem.getInfoAsync(path);
-      if (!info.exists) {
-        toast.error("No backup found");
+      return await FileSystem.readAsStringAsync(uri);
+    } catch {
+      // Fallback for content:// or provider URIs.
+      const res = await fetch(uri);
+      if (!res.ok) throw new Error(`Could not read file (${res.status})`);
+      return await res.text();
+    }
+  };
+
+  const restoreFromPickedFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["application/json", "text/json", "text/plain", "application/octet-stream", "*/*"],
+        copyToCacheDirectory: false,
+        multiple: false,
+      });
+      const canceled = (result as any).canceled ?? (result as any).type === "cancel";
+      if (canceled) return;
+
+      const asset = (result as any).assets?.[0] ?? ((result as any).uri ? (result as any) : null);
+      const uri = asset?.uri as string | undefined;
+      if (!uri) {
+        toast.error("No file selected");
         return;
       }
-      const raw = await FileSystem.readAsStringAsync(path);
-      const parsed = JSON.parse(raw) as { settings?: Partial<AppSettings>; data?: any };
-      if (!parsed.settings) throw new Error("Invalid bundle");
-      const restored = { ...DEFAULT_SETTINGS, ...parsed.settings };
-      setSettings(restored);
-      await saveSettings(restored);
-      setThemeMode(restored.themeMode);
-      setAutoRotate(restored.autoRotate);
 
-      const data = parsed.data ?? {};
-      if (Array.isArray(data.dishes)) {
-        await replaceDishes(data.dishes.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
+      const raw = await readUriAsString(uri);
+      const cleaned = raw.replace(/^\uFEFF/, "").trim();
+      const parsed = JSON.parse(cleaned) as {
+        app?: string;
+        settings?: Partial<AppSettings>;
+        data?: any;
+      };
+
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Invalid backup file format");
       }
-      if (Array.isArray(data.stockItems)) {
-        await replaceStockItems(data.stockItems.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
+      if (parsed.app && parsed.app !== "MAU") {
+        throw new Error("This file is not a MAU backup");
       }
-      if (Array.isArray(data.palengkeItems)) {
-        await replacePalengkeItems(data.palengkeItems.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
-      }
-      if (Array.isArray(data.budgetEntries)) {
-        await replaceBudgetEntries(data.budgetEntries.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })));
-      }
-      if (Array.isArray(data.plannedMeals)) {
-        await replacePlannedMeals(data.plannedMeals.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt), updatedAt: toDate(r.updatedAt) })));
-      }
-      if (Array.isArray(data.customCategories)) {
-        await replaceCustomCategories(data.customCategories.map((r: any) => ({ ...r, createdAt: toDate(r.createdAt) })));
+      if (!parsed.settings && !parsed.data) {
+        throw new Error("Backup file is missing data");
       }
 
-      toast.success("Backup restored from local storage");
-    } catch {
-      toast.error("Restore failed");
+      await applyBackupData(parsed);
+
+      // Refresh the local fallback copy.
+      const directory = FileSystem.documentDirectory;
+      if (directory) {
+        await FileSystem.writeAsStringAsync(`${directory}mau-kusina-bundle.json`, cleaned);
+      }
+
+      toast.success("Backup restored successfully");
+    } catch (e) {
+      console.warn("Restore failed", e);
+      const message = e instanceof Error ? e.message : "Unknown error";
+      toast.error(`Restore failed: ${message}`);
     }
   };
 
   const handleRestore = () => {
     setConfirm({
-      title: "Restore Local Backup",
-      message: "Restore settings and app data from the last local backup file?",
-      confirmLabel: "Restore",
-      onConfirm: () => { setConfirm(null); void restoreSettings(); },
+      title: "Restore Backup",
+      message:
+        "Pick a MAU backup file (.json) to restore. This will replace your current settings and app data.",
+      confirmLabel: "Choose File",
+      onConfirm: () => {
+        setConfirm(null);
+        void restoreFromPickedFile();
+      },
     });
   };
 
