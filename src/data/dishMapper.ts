@@ -70,6 +70,12 @@ export function mapDishRowToDish(row: DishRow, pantryNames?: Set<string>): Dish 
   const baseCategory = (categories.includes("Swak P150") ? "Swak P150" : categories.includes("Pantry Match") ? "Pantry Match" : "Ulam") as Dish["category"];
   const category = pantryTotal > 0 && pantryHave / pantryTotal >= 0.7 ? "Pantry Match" : baseCategory;
 
+  const mealTypes: Dish["mealTypes"] = categories.includes("Merienda")
+    ? ["Merienda"]
+    : categories.includes("Almusal")
+      ? ["Breakfast", "Lunch", "Dinner"]
+      : ["Lunch", "Dinner"];
+
   return {
     id: row.id,
     title: row.name,
@@ -79,7 +85,7 @@ export function mapDishRowToDish(row: DishRow, pantryNames?: Set<string>): Dish 
     prepMinutes: Number(row.prepTime || 0) || 0,
     servings: 4,
     category,
-    mealTypes: categories.includes("Almusal") ? ["Breakfast", "Lunch", "Dinner"] : ["Lunch", "Dinner"],
+    mealTypes,
     image: row.coverUri || "",
     pantryHave,
     pantryTotal,

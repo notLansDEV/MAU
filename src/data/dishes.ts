@@ -1,5 +1,9 @@
-export type Category = "All Ulam" | "Swak P150" | "Pantry Match";
-export type DishCategory = "Ulam" | "Swak P150" | "Pantry Match";
+import { Image } from "react-native";
+
+const dishImage = (mod: number) => Image.resolveAssetSource(mod).uri;
+
+export type Category = "All Ulam" | "Swak ₱150" | "Pantry Match";
+export type DishCategory = "Ulam" | "Swak ₱150" | "Pantry Match";
 export type MealSlot = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 
 export type Ingredient = {
@@ -33,7 +37,7 @@ export type Dish = {
   steps: DishStep[];
 };
 
-export const CATEGORIES: Category[] = ["All Ulam", "Swak P150", "Pantry Match"];
+export const CATEGORIES: Category[] = ["All Ulam", "Swak ₱150", "Pantry Match"];
 
 export const DISHES: Dish[] = [
   {
@@ -47,7 +51,7 @@ export const DISHES: Dish[] = [
     category: "Ulam",
     mealTypes: ["Breakfast", "Lunch", "Dinner"],
     image:
-      "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
+      dishImage(require("../../assets/images/dishes/chicken_adobo.jpg")),
     pantryHave: 6,
     pantryTotal: 6,
     ingredients: [
@@ -73,10 +77,10 @@ export const DISHES: Dish[] = [
     minutes: 40,
     prepMinutes: 10,
     servings: 4,
-    category: "Swak P150",
+    category: "Swak ₱150",
     mealTypes: ["Lunch", "Dinner"],
     image:
-      "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80",
+      dishImage(require("../../assets/images/dishes/ginisang_munggo.jpg")),
     pantryHave: 5,
     pantryTotal: 7,
     ingredients: [
@@ -106,7 +110,7 @@ export const DISHES: Dish[] = [
     category: "Pantry Match",
     mealTypes: ["Lunch", "Dinner"],
     image:
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
+      dishImage(require("../../assets/images/dishes/tokwat_baboy.jpg")),
     pantryHave: 6,
     pantryTotal: 6,
     ingredients: [
@@ -132,10 +136,10 @@ export const DISHES: Dish[] = [
     minutes: 30,
     prepMinutes: 15,
     servings: 4,
-    category: "Swak P150",
+    category: "Swak ₱150",
     mealTypes: ["Lunch", "Dinner"],
     image:
-      "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80",
+      dishImage(require("../../assets/images/dishes/pinakbet.jpg")),
     pantryHave: 4,
     pantryTotal: 8,
     ingredients: [
@@ -163,10 +167,10 @@ export const DISHES: Dish[] = [
     minutes: 10,
     prepMinutes: 10,
     servings: 4,
-    category: "Swak P150",
+    category: "Swak ₱150",
     mealTypes: ["Merienda"],
     image:
-      "https://images.unsplash.com/photo-1505253758473-96b7015fcd40?auto=format&fit=crop&w=900&q=80",
+      dishImage(require("../../assets/images/dishes/turon.jpg")),
     pantryHave: 4,
     pantryTotal: 4,
     ingredients: [

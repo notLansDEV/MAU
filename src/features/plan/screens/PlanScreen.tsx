@@ -146,7 +146,16 @@ export default function PlanScreen() {
     () => DISHES.filter((d) => !hiddenBuiltinIds.includes(d.id)).map((d) => applyPantryToDish(d, pantryNames)),
     [hiddenBuiltinIds, pantryNames],
   );
-  const allDishes = useMemo(() => [...dbDishes, ...visibleBuiltinDishes], [dbDishes, visibleBuiltinDishes]);
+  const allDishes = useMemo(() => {
+    const merged = [...dbDishes, ...visibleBuiltinDishes];
+    const seen = new Set<string>();
+    return merged.filter((d) => {
+      const key = d.title.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [dbDishes, visibleBuiltinDishes]);
   const [plannedOverrides, setPlannedOverrides] = useState<Record<string, PlannedMeal>>({});
   const selectedDay = WEEK_PLANS.find((day) => day.key === selectedDayKey) ?? WEEK_PLANS[0];
   const [swapVisible, setSwapVisible] = useState(false);

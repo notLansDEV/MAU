@@ -1,4 +1,7 @@
+import { Image } from "react-native";
 import type { NewDishRow, NewPalengkeItemRow, NewStockItemRow } from "@/db/schema";
+
+const dishImage = (mod: number) => Image.resolveAssetSource(mod).uri;
 
 type SeedStep = { text: string; durationMinutes: number };
 
@@ -8,6 +11,7 @@ const ts = (msOffset: number) => new Date(now.getTime() + msOffset);
 const dish = (
   id: string,
   name: string,
+  coverUri: string,
   categories: string[],
   budget: number,
   prepTime: number,
@@ -17,7 +21,7 @@ const dish = (
 ): NewDishRow => ({
   id,
   name,
-  coverUri: "",
+  coverUri,
   categoriesJson: JSON.stringify(categories),
   budget: String(budget),
   prepTime: String(prepTime),
@@ -29,7 +33,7 @@ const dish = (
 });
 
 export const DEFAULT_DISHES: NewDishRow[] = [
-  dish("seed-dish-chicken-adobo", "Chicken Adobo", ["Sarsa / Guisado", "Ulam"], 220, 10, 35,
+  dish("seed-dish-chicken-adobo", "Chicken Adobo", dishImage(require("../../../assets/images/dishes/chicken_adobo.jpg")), ["Sarsa / Guisado", "Ulam"], 220, 10, 35,
     [
       { name: "Chicken (Manok)", portion: "1 kg", price: 180 },
       { name: "Soy Sauce (Toyo)", portion: "1/2 cup", price: 10 },
@@ -48,7 +52,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Uncover and reduce the sauce until slightly thick. Serve hot with rice.", durationMinutes: 5 },
     ],
   ),
-  dish("seed-dish-pork-sinigang", "Pork Sinigang na Baboy", ["Sabaw", "Ulam"], 320, 15, 45,
+  dish("seed-dish-pork-sinigang", "Sinigang na Baboy", dishImage(require("../../../assets/images/dishes/sinigang_na_baboy.jpg")), ["Sabaw", "Ulam"], 320, 15, 45,
     [
       { name: "Pork Belly (Liempo)", portion: "500 g", price: 160 },
       { name: "Tomatoes (Kamatis)", portion: "2 pcs", price: 15 },
@@ -68,7 +72,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Taste and adjust sourness or seasoning. Serve hot.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-tinolang-manok", "Tinolang Manok", ["Sabaw", "Ulam"], 240, 10, 35,
+  dish("seed-dish-tinolang-manok", "Tinolang Manok", dishImage(require("../../../assets/images/dishes/tinolang_manok.jpg")), ["Sabaw", "Ulam"], 240, 10, 35,
     [
       { name: "Chicken (Manok)", portion: "750 g", price: 180 },
       { name: "Ginger (Luya)", portion: "2 thumb-sized pcs", price: 10 },
@@ -87,7 +91,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Add malunggay leaves, simmer for 1 minute, then serve hot.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-ginisang-munggo", "Ginisang Munggo", ["Gulay", "Ulam"], 140, 10, 40,
+  dish("seed-dish-ginisang-munggo", "Ginisang Munggo", dishImage(require("../../../assets/images/dishes/ginisang_munggo.jpg")), ["Gulay", "Ulam"], 140, 10, 40,
     [
       { name: "Mung Beans (Monggo)", portion: "1 cup", price: 35 },
       { name: "Garlic (Bawang)", portion: "4 cloves", price: 10 },
@@ -106,7 +110,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Add kangkong and simmer for 2 minutes. Serve warm.", durationMinutes: 2 },
     ],
   ),
-  dish("seed-dish-tortang-talong", "Tortang Talong", ["Almusal", "Prito", "Ulam"], 95, 10, 20,
+  dish("seed-dish-tortang-talong", "Tortang Talong", dishImage(require("../../../assets/images/dishes/tortang_talong.jpg")), ["Almusal", "Prito", "Ulam"], 95, 10, 20,
     [
       { name: "Eggplant (Talong)", portion: "3 pcs", price: 20 },
       { name: "Eggs", portion: "2 pcs", price: 16 },
@@ -123,7 +127,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Drain excess oil and serve with ketchup or toyomansi.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-bicol-express", "Bicol Express", ["Ginataang", "Sarsa / Guisado", "Ulam"], 260, 15, 35,
+  dish("seed-dish-bicol-express", "Bicol Express", dishImage(require("../../../assets/images/dishes/bicol_express.jpg")), ["Ginataang", "Sarsa / Guisado", "Ulam"], 260, 15, 35,
     [
       { name: "Pork Belly (Liempo)", portion: "500 g", price: 160 },
       { name: "Coconut Milk (Gata)", portion: "2 cups", price: 45 },
@@ -142,7 +146,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Add green chilies and simmer for 3-5 minutes. Serve with rice.", durationMinutes: 5 },
     ],
   ),
-  dish("seed-dish-pinakbet", "Pinakbet", ["Gulay", "Ulam"], 150, 15, 25,
+  dish("seed-dish-pinakbet", "Pinakbet", dishImage(require("../../../assets/images/dishes/pinakbet.jpg")), ["Gulay", "Ulam"], 150, 15, 25,
     [
       { name: "Squash (Kalabasa)", portion: "1 cup", price: 25 },
       { name: "Eggplant (Talong)", portion: "2 pcs", price: 20 },
@@ -162,7 +166,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Gently toss and serve without overcooking the vegetables.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-giniling", "Pork Giniling", ["Sarsa / Guisado", "Ulam"], 180, 10, 25,
+  dish("seed-dish-giniling", "Pork Giniling", dishImage(require("../../../assets/images/dishes/pork_giniling.jpg")), ["Sarsa / Guisado", "Ulam"], 180, 10, 25,
     [
       { name: "Ground Pork (Giniling)", portion: "500 g", price: 90 },
       { name: "Potato", portion: "1 pc", price: 15 },
@@ -181,7 +185,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Season to taste and serve with rice or pandesal.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-pritong-bangus", "Pritong Bangus", ["Prito", "Almusal", "Ulam"], 170, 10, 15,
+  dish("seed-dish-pritong-bangus", "Pritong Bangus", dishImage(require("../../../assets/images/dishes/pritong_bangus.jpg")), ["Prito", "Almusal", "Ulam"], 170, 10, 15,
     [
       { name: "Bangus (Milkfish)", portion: "1 whole", price: 160 },
       { name: "Salt", portion: "1 tsp", price: 2 },
@@ -199,7 +203,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Serve bangus hot with ensalada and rice.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-nilagang-baboy", "Nilagang Baboy", ["Sabaw", "Ulam"], 300, 15, 60,
+  dish("seed-dish-nilagang-baboy", "Nilagang Baboy", dishImage(require("../../../assets/images/dishes/nilagang_baboy.jpg")), ["Sabaw", "Ulam"], 300, 15, 60,
     [
       { name: "Pork Belly (Liempo)", portion: "500 g", price: 160 },
       { name: "Potato", portion: "2 pcs", price: 15 },
@@ -217,7 +221,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Serve hot as a comforting soup.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-chicken-curry", "Chicken Curry", ["Ginataang", "Ulam"], 260, 15, 35,
+  dish("seed-dish-chicken-curry", "Chicken Curry", dishImage(require("../../../assets/images/dishes/chicken_curry.jpg")), ["Ginataang", "Ulam"], 260, 15, 35,
     [
       { name: "Chicken (Manok)", portion: "750 g", price: 180 },
       { name: "Coconut Milk (Gata)", portion: "1 cup", price: 45 },
@@ -238,7 +242,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Season with fish sauce and serve hot.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-lumpiang-shanghai", "Lumpiang Shanghai", ["Prito", "Ulam"], 280, 30, 20,
+  dish("seed-dish-lumpiang-shanghai", "Lumpiang Shanghai", dishImage(require("../../../assets/images/dishes/lumpiang_shanghai.jpg")), ["Prito", "Ulam"], 280, 30, 20,
     [
       { name: "Ground Pork (Giniling)", portion: "500 g", price: 90 },
       { name: "Carrot", portion: "1 pc", price: 15 },
@@ -258,7 +262,7 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { text: "Drain excess oil and serve with sweet chili sauce.", durationMinutes: 1 },
     ],
   ),
-  dish("seed-dish-ginisang-kangkong", "Ginisang Kangkong", ["Gulay", "Ulam"], 70, 5, 10,
+  dish("seed-dish-ginisang-kangkong", "Ginisang Kangkong", dishImage(require("../../../assets/images/dishes/ginisang_kangkong.jpg")), ["Gulay", "Ulam"], 70, 5, 10,
     [
       { name: "Water Spinach (Kangkong)", portion: "2 bunches", price: 25 },
       { name: "Garlic (Bawang)", portion: "4 cloves", price: 10 },
@@ -268,10 +272,41 @@ export const DEFAULT_DISHES: NewDishRow[] = [
       { name: "Cooking Oil", portion: "1 tbsp", price: 10 },
     ],
     [
-      "Sauté garlic, onion, and tomato in oil.",
-      "Add kangkong stems first and cook for 1 minute.",
-      "Add leaves and soy sauce, then toss quickly.",
-      "Cook until just wilted and serve immediately.",
+      { text: "Sauté garlic, onion, and tomato in oil.", durationMinutes: 3 },
+      { text: "Add kangkong stems first and cook for 1 minute.", durationMinutes: 1 },
+      { text: "Add leaves and soy sauce, then toss quickly.", durationMinutes: 2 },
+      { text: "Cook until just wilted and serve immediately.", durationMinutes: 1 },
+    ],
+  ),
+  dish("seed-dish-tokwat-baboy", "Tokwat Baboy", dishImage(require("../../../assets/images/dishes/tokwat_baboy.jpg")), ["Prito", "Ulam"], 145, 15, 25,
+    [
+      { name: "Tofu (Tokwa)", portion: "500 g", price: 50 },
+      { name: "Pork Belly (Liempo)", portion: "300 g", price: 75 },
+      { name: "Soy Sauce (Toyo)", portion: "1/4 cup", price: 8 },
+      { name: "Vinegar (Suka)", portion: "1/4 cup", price: 5 },
+      { name: "Red Onion (Sibuyas)", portion: "1 pc", price: 5 },
+      { name: "Green Chili (Siling Panigang)", portion: "2 pcs", price: 2 },
+    ],
+    [
+      { text: "Boil pork belly until tender, then slice into bite-sized pieces.", durationMinutes: 15 },
+      { text: "Deep fry tofu until golden and crispy, then cut into cubes.", durationMinutes: 10 },
+      { text: "Mix soy sauce, vinegar, onion, and chili in a bowl for the sauce.", durationMinutes: 3 },
+      { text: "Toss tofu and pork together, then serve with the dipping sauce.", durationMinutes: 2 },
+    ],
+  ),
+  dish("seed-dish-turon", "Turon", dishImage(require("../../../assets/images/dishes/turon.jpg")), ["Merienda"], 60, 10, 10,
+    [
+      { name: "Saba Banana", portion: "6 pcs", price: 30 },
+      { name: "Lumpia Wrapper", portion: "12 pcs", price: 15 },
+      { name: "Brown Sugar", portion: "1/4 cup", price: 10 },
+      { name: "Langka (Jackfruit)", portion: "50 g", price: 15 },
+      { name: "Cooking Oil", portion: "1 cup", price: 10 },
+    ],
+    [
+      { text: "Slice saba bananas lengthwise and prepare jackfruit strips.", durationMinutes: 5 },
+      { text: "Roll banana and jackfruit in brown sugar, then wrap tightly in lumpia wrapper.", durationMinutes: 10 },
+      { text: "Heat oil in a pan and fry turon until golden and caramelized.", durationMinutes: 8 },
+      { text: "Drain excess oil and serve warm.", durationMinutes: 2 },
     ],
   ),
 ];

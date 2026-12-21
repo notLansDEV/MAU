@@ -7,6 +7,7 @@ import { DEFAULT_DISHES, DEFAULT_PALENGKE_ITEMS, DEFAULT_STOCK_ITEMS } from "./d
 const SEED_FLAG_KEY = "has_seeded_v1";
 const INGREDIENT_PRICE_BACKFILL_KEY = "has_backfilled_ingredient_prices_v1";
 const STEP_DURATION_BACKFILL_KEY = "has_backfilled_step_durations_v1";
+const DISH_SYNC_V3_KEY = "has_synced_dishes_v3";
 
 function buildDefaultIngredientPriceMap() {
   const map = new Map<string, number>();
@@ -149,6 +150,64 @@ async function backfillStepDurations() {
     .onConflictDoUpdate({ target: appSettings.key, set: { value: "true" } });
 }
 
+async function syncDefaultDishesV3() {
+  const flag = await db
+    .select({ value: appSettings.value })
+    .from(appSettings)
+    .where(eq(appSettings.key, DISH_SYNC_V3_KEY))
+    .limit(1);
+  if (flag[0]?.value === "true") return;
+
+  if (DEFAULT_DISHES.length > 0) {
+    await db.insert(dishes).values(DEFAULT_DISHES).onConflictDoNothing();
+  }
+
+  for (const d of DEFAULT_DISHES) {
+    await db
+      .update(dishes)
+      .set({
+        name: d.name,
+        coverUri: d.coverUri,
+        categoriesJson: d.categoriesJson,
+        budget: d.budget,
+        prepTime: d.prepTime,
+        cookTime: d.cookTime,
+        ingredientsJson: d.ingredientsJson,
+        stepsJson: d.stepsJson,
+        updatedAt: new Date(),
+      })
+      .where(eq(dishes.id, d.id));
+  }
+
+  const rows = await db.select().from(dishes);
+  const keep = new Map<string, string>();
+  const dupIds: string[] = [];
+  for (const row of rows) {
+    const key = row.name.trim().toLowerCase();
+    const prev = keep.get(key);
+    if (!prev) {
+      keep.set(key, row.id);
+      continue;
+    }
+    const prevIsSeed = prev.startsWith("seed-dish-");
+    const curIsSeed = row.id.startsWith("seed-dish-");
+    if (!prevIsSeed && curIsSeed) {
+      dupIds.push(prev);
+      keep.set(key, row.id);
+    } else {
+      dupIds.push(row.id);
+    }
+  }
+  for (const id of dupIds) {
+    await db.delete(dishes).where(eq(dishes.id, id));
+  }
+
+  await db
+    .insert(appSettings)
+    .values({ key: DISH_SYNC_V3_KEY, value: "true" })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: "true" } });
+}
+
 /**
  * Seeds starter data once on first launch.
  * Idempotent: guarded by app_settings flag and safe to call on every startup.
@@ -163,6 +222,7 @@ export async function seedDatabase() {
   if (existing[0]?.value === "true") {
     await backfillIngredientPrices();
     await backfillStepDurations();
+    await syncDefaultDishesV3();
     return;
   }
 
@@ -188,6 +248,7 @@ export async function seedDatabase() {
 
   await backfillIngredientPrices();
   await backfillStepDurations();
+  await syncDefaultDishesV3();
 }
 
 /**
