@@ -9,6 +9,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="health-allergies" />
       <Stack.Screen name="all-dishes" />
+      <Stack.Screen name="changelog" />
     </Stack>
   );
 }

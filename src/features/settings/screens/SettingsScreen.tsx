@@ -82,27 +82,6 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Skeleton } from "@/components/Skeleton";
 
 const GITHUB_REPO = "https://github.com/notLansDEV/MAU";
-const GITHUB_RELEASES = `${GITHUB_REPO}/releases`;
-
-type GithubRelease = {
-  tag: string;
-  name: string;
-  date: string;
-  body: string;
-};
-
-const FALLBACK_RELEASES: GithubRelease[] = [
-  {
-    tag: "v1.0.0",
-    name: "Local-first kusina",
-    date: "2026-12-01T00:00:00.000Z",
-    body:
-      "• Offline-first dish library, pantry, palengke and budget tracking\n" +
-      "• Weekly meal plan with 7-day grid\n" +
-      "• Custom dish creator with cover photos\n" +
-      "• Local SQLite storage — no login required",
-  },
-];
 
 const MONTHS = [
   "Jan",
@@ -365,9 +344,6 @@ export default function SettingsScreen() {
   } | null>(null);
   const [confirmInput, setConfirmInput] = useState("");
 
-  const [changelogVisible, setChangelogVisible] = useState(false);
-  const [releases, setReleases] = useState<GithubRelease[]>(FALLBACK_RELEASES);
-  const [releasesLoading, setReleasesLoading] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [testingSound, setTestingSound] = useState<"timer" | "notification" | null>(null);
   const testPlayerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
@@ -409,38 +385,6 @@ export default function SettingsScreen() {
     if (!hydrated.current) return;
     void saveSettings(settings);
   }, [settings]);
-
-  useEffect(() => {
-    if (!changelogVisible) return;
-    let cancelled = false;
-    ;(async () => {
-      try {
-        setReleasesLoading(true);
-        const response = await fetch(
-          "https://api.github.com/repos/notLansDEV/MAU/releases?per_page=10",
-          { headers: { Accept: "application/vnd.github+json" } },
-        );
-        if (!response.ok) return;
-        const data = (await response.json()) as Array<Record<string, unknown>>;
-        if (cancelled || !Array.isArray(data) || data.length === 0) return;
-        setReleases(
-          data.map((item) => ({
-            tag: String(item.tag_name ?? "release"),
-            name: String(item.name ?? ""),
-            date: String(item.published_at ?? ""),
-            body: String(item.body ?? ""),
-          })) as GithubRelease[]
-        );
-      } catch {
-        // Offline — keep the bundled changelog.
-      } finally {
-        if (!cancelled) setReleasesLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [changelogVisible]);
 
   const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -1406,7 +1350,7 @@ export default function SettingsScreen() {
           <Pressable
             accessibilityRole="button"
             style={styles.changelogButton}
-            onPress={() => setChangelogVisible(true)}
+            onPress={() => router.push("/settings/changelog")}
           >
             <GitBranch color={colors.textMuted} size={14} />
             <Text style={styles.changelogButtonText}>Changelog</Text>
@@ -1563,72 +1507,6 @@ export default function SettingsScreen() {
 
 
 
-      <Modal
-        visible={changelogVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setChangelogVisible(false)}
-      >
-        <View style={styles.centerOverlay}>
-          <Pressable
-            style={styles.backdrop}
-            onPress={() => setChangelogVisible(false)}
-          />
-          <View
-            style={[
-              styles.centerCard,
-              { marginBottom: Math.max(insets.bottom, 16) },
-            ]}
-          >
-            <View style={styles.centerHeader}>
-              <View style={styles.centerTitleRow}>
-                <GitBranch color={colors.text} size={20} />
-                <Text style={styles.centerTitle}>Changelog</Text>
-              </View>
-              <Pressable
-                style={styles.closeButton}
-                onPress={() => setChangelogVisible(false)}
-              >
-                <X color={colors.text} size={20} />
-              </Pressable>
-            </View>
-            <Text style={styles.centerSubtitle}>
-              Changes pulled from GitHub releases
-              {releasesLoading ? " · syncing..." : ""}
-            </Text>
-            <ScrollView
-              style={styles.changelogScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              {releases.map((release, index) => (
-                <View
-                  key={`${release.tag}-${index}`}
-                  style={styles.releaseCard}
-                >
-                  <View style={styles.releaseHeader}>
-                    <Text style={styles.releaseTag}>{release.tag}</Text>
-                    <Text style={styles.releaseDate}>
-                      {formatShortDate(release.date)}
-                    </Text>
-                  </View>
-                  {release.name ? (
-                    <Text style={styles.releaseName}>{release.name}</Text>
-                  ) : null}
-                  <Text style={styles.releaseBody}>
-                    {release.body.trim() || "No release notes."}
-                  </Text>
-                </View>
-              ))}
-            </ScrollView>
-            <Pressable
-              style={styles.centerDoneButton}
-              onPress={() => void Linking.openURL(GITHUB_RELEASES)}
-            >
-              <Text style={styles.centerDoneText}>View all on GitHub</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
 
       <Modal
         visible={!!confirm}
