@@ -449,7 +449,7 @@ export default function DiscoverScreen() {
                 <View style={styles.metaRow}>
                   <View style={styles.metaItem}>
                     <Clock color={colors.secondary} size={15} />
-                    <Text style={styles.metaText}>{dish.minutes} min</Text>
+                    <Text style={styles.metaText}>{dish.minutes + dish.prepMinutes} min</Text>
                   </View>
                   <View style={styles.metaItem}>
                     <Users color={colors.secondary} size={15} />
@@ -541,7 +541,7 @@ export default function DiscoverScreen() {
                   <View style={styles.metaItem}>
                     <Clock color={colors.secondary} size={15} />
                     <Text style={styles.metaText}>
-                      {randomPick.minutes} min to cook
+                      {randomPick.minutes + randomPick.prepMinutes} min total
                     </Text>
                   </View>
                   <View style={styles.metaItem}>
