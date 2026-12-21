@@ -22,10 +22,6 @@ expo-env.d.ts
 # Generated native folders (CNG)
 /ios
 /android
-android/build/
-android/.gradle/
-ios/build/
-ios/Pods/
 
 # Metro / bundler
 .metro-health-check*
