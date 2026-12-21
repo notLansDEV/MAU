@@ -352,7 +352,15 @@ export default function SettingsScreen() {
 
   const [renameVisible, setRenameVisible] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
-  const [confirm, setConfirm] = useState<{ title: string; message: string; confirmLabel: string; destructive?: boolean; onConfirm: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    destructive?: boolean;
+    requireWord?: string;
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
+  const [confirmInput, setConfirmInput] = useState("");
 
   const [changelogVisible, setChangelogVisible] = useState(false);
   const [releases, setReleases] = useState<GithubRelease[]>(FALLBACK_RELEASES);
@@ -586,13 +594,16 @@ export default function SettingsScreen() {
   };
 
   const clearWeeklyPlan = () => {
+    setConfirmInput("");
     setConfirm({
       title: "Clear Weekly Plan",
       message: "Remove all scheduled meals for this week?",
       confirmLabel: "Clear",
       destructive: true,
+      requireWord: "Clear",
       onConfirm: async () => {
         setConfirm(null);
+        setConfirmInput("");
         try {
           await replacePlannedMeals([]);
           toast.success("Weekly plan cleared");
@@ -604,13 +615,16 @@ export default function SettingsScreen() {
   };
 
   const clearPalengke = () => {
+    setConfirmInput("");
     setConfirm({
       title: "Clear Palengke List",
       message: "Remove all market checklist items?",
       confirmLabel: "Clear",
       destructive: true,
+      requireWord: "Clear",
       onConfirm: async () => {
         setConfirm(null);
+        setConfirmInput("");
         try {
           await replacePalengkeItems([]);
           toast.success("Palengke list cleared");
@@ -622,13 +636,16 @@ export default function SettingsScreen() {
   };
 
   const clearPantry = () => {
+    setConfirmInput("");
     setConfirm({
       title: "Clear Pantry List",
       message: "Remove all pantry items?",
       confirmLabel: "Clear",
       destructive: true,
+      requireWord: "Clear",
       onConfirm: async () => {
         setConfirm(null);
+        setConfirmInput("");
         try {
           await replaceStockItems([]);
           toast.success("Pantry list cleared");
@@ -1482,6 +1499,87 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={!!confirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setConfirm(null);
+          setConfirmInput("");
+        }}
+      >
+        <View style={styles.confirmOverlay}>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => {
+              setConfirm(null);
+              setConfirmInput("");
+            }}
+          />
+          <View style={[styles.confirmCard, { marginBottom: Math.max(insets.bottom, 16) }]}>
+            <Text style={styles.confirmTitle}>{confirm?.title}</Text>
+            <Text style={styles.confirmText}>{confirm?.message}</Text>
+
+            {confirm?.requireWord ? (
+              <View style={styles.confirmInputWrap}>
+                <Text style={styles.confirmInputLabel}>
+                  Type <Text style={styles.confirmInputWord}>{confirm.requireWord}</Text> to confirm
+                </Text>
+                <TextInput
+                  value={confirmInput}
+                  onChangeText={setConfirmInput}
+                  placeholder={confirm.requireWord}
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.confirmInput}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  selectionColor={colors.primary}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.confirmActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.confirmCancel}
+                onPress={() => {
+                  setConfirm(null);
+                  setConfirmInput("");
+                }}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={[
+                  styles.confirmAction,
+                  confirm?.destructive && styles.confirmActionDanger,
+                  confirm?.requireWord &&
+                    confirmInput.trim().toLowerCase() !== confirm.requireWord.toLowerCase() &&
+                    styles.confirmActionDisabled,
+                ]}
+                disabled={
+                  !!confirm?.requireWord &&
+                  confirmInput.trim().toLowerCase() !== confirm.requireWord.toLowerCase()
+                }
+                onPress={() => {
+                  if (!confirm) return;
+                  if (
+                    confirm.requireWord &&
+                    confirmInput.trim().toLowerCase() !== confirm.requireWord.toLowerCase()
+                  ) {
+                    return;
+                  }
+                  confirm.onConfirm();
+                }}
+              >
+                <Text style={styles.confirmActionText}>{confirm?.confirmLabel ?? "Confirm"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1723,6 +1821,19 @@ function createStyles(colors: AppColors) {
   },
   confirmTitle: { fontSize: 20, fontWeight: "800", color: colors.text },
   confirmText: { fontSize: 14, lineHeight: 20, color: colors.textMuted, marginTop: 8 },
+  confirmInputWrap: { marginTop: 16 },
+  confirmInputLabel: { fontSize: 13, fontWeight: "600", color: colors.text, marginBottom: 8 },
+  confirmInputWord: { fontWeight: "800", color: "#DC4A4A" },
+  confirmInput: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: colors.text,
+  },
   confirmActions: { flexDirection: "row", gap: 10, marginTop: 18 },
   confirmCancel: {
     flex: 1,
@@ -1744,6 +1855,7 @@ function createStyles(colors: AppColors) {
     justifyContent: "center",
   },
   confirmActionDanger: { backgroundColor: "#DC4A4A" },
+  confirmActionDisabled: { opacity: 0.45 },
   confirmActionText: { fontSize: 14, fontWeight: "700", color: colors.white },
   counter: {
     flexDirection: "row",
