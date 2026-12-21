@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Check, ChevronLeft, ChevronRight, Clock, Flame, Heart, Sparkles, Users, Wallet, X } from "lucide-react-native";
+import { ChevronLeft, Clock, Heart, Sparkles, Users, Wallet, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -136,18 +136,18 @@ export default function UlamPickerScreen() {
       if (dish.price > budget) return false;
       if (dish.prepMinutes > prepTime) return false;
       if (dish.minutes > cookTime) return false;
-      if (dish.servings < servings && servings > 1) {
-        // allow smaller servings, but prefer enough; don't hard fail
-      }
+      if (dish.servings < servings) return false;
       if (meals.length > 0 && !dish.mealTypes.some((m) => meals.includes(m as MealChoice))) return false;
       if (!matchesKarne(dish, karne)) return false;
       if (!matchesVibe(dish, vibes)) return false;
       return true;
     });
 
-    const ranked = (filtered.length > 0 ? filtered : healthy.length > 0 ? healthy : allDishes).sort((a, b) => {
-      const aScore = (a.price <= budget ? 2 : 0) + (a.minutes <= cookTime ? 1 : 0) + (a.prepMinutes <= prepTime ? 1 : 0);
-      const bScore = (b.price <= budget ? 2 : 0) + (b.minutes <= cookTime ? 1 : 0) + (b.prepMinutes <= prepTime ? 1 : 0);
+    const ranked = [...filtered].sort((a, b) => {
+      const aTime = a.prepMinutes + a.minutes;
+      const bTime = b.prepMinutes + b.minutes;
+      const aScore = (budget - a.price) / Math.max(budget, 1) + (servings > 0 ? Math.min(a.servings / servings, 1) : 0) - aTime / 120;
+      const bScore = (budget - b.price) / Math.max(budget, 1) + (servings > 0 ? Math.min(b.servings / servings, 1) : 0) - bTime / 120;
       return bScore - aScore;
     });
 
@@ -203,67 +203,109 @@ export default function UlamPickerScreen() {
     [resultIndex, results]
   );
 
-  if (showResults && current) {
+  const selectedFilters = [
+    `₱${budget} budget`,
+    `${prepTime}m prep`,
+    `${cookTime}m cook`,
+    `${servings} pax`,
+    ...meals,
+    ...karne,
+    ...vibes,
+  ];
+
+  if (showResults) {
     return (
       <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
         <View style={styles.resultsScreen}>
           <View style={styles.resultsHeader}>
-            <Pressable onPress={() => setShowResults(false)} style={styles.closeBtn}>
+            <Pressable onPress={() => setShowResults(false)} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Back to filters">
               <ChevronLeft color={colors.text} size={22} />
             </Pressable>
             <View style={styles.resultsHeaderText}>
               <Text style={styles.popupTitle}>Suggested for you</Text>
-              <Text style={styles.popupHint}>Swipe right to pick, left to pass</Text>
+              <Text style={styles.popupHint}>
+                {current ? "Swipe right to pick, left to pass" : "No dishes match your choices"}
+              </Text>
             </View>
             <View style={{ width: 36 }} />
           </View>
 
-          <View style={styles.cardStackArea}>
-            {results[resultIndex + 2] ? (
-              <View style={[styles.stackCard, styles.stackCardBack2]}>
-                <Image source={results[resultIndex + 2].image ? { uri: results[resultIndex + 2].image } : DISH_PLACEHOLDER} style={styles.stackImage} contentFit="cover" />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterSummary}
+            contentContainerStyle={styles.filterSummaryContent}
+          >
+            {selectedFilters.map((label) => (
+              <View key={label} style={styles.filterPill}>
+                <Text style={styles.filterPillText}>{label}</Text>
               </View>
-            ) : null}
-            {results[resultIndex + 1] ? (
-              <View style={[styles.stackCard, styles.stackCardBack1]}>
-                <Image source={results[resultIndex + 1].image ? { uri: results[resultIndex + 1].image } : DISH_PLACEHOLDER} style={styles.stackImage} contentFit="cover" />
-              </View>
-            ) : null}
+            ))}
+          </ScrollView>
 
-            <Animated.View
-              {...panResponder.panHandlers}
-              style={[styles.resultCard, { transform: [{ translateX: cardX }, { rotate: cardRotate }] }]}
-            >
-              <Image source={current.image ? { uri: current.image } : DISH_PLACEHOLDER} style={styles.resultImage} contentFit="cover" />
-              <Animated.View style={[styles.badgeLike, { opacity: likeOpacity }]}>
-                <Text style={styles.badgeLikeText}>PICK</Text>
-              </Animated.View>
-              <Animated.View style={[styles.badgePass, { opacity: passOpacity }]}>
-                <Text style={styles.badgePassText}>PASS</Text>
-              </Animated.View>
-              <View style={styles.resultBody}>
-                <Text style={styles.resultTitle} numberOfLines={2}>{current.title}</Text>
-                <Text style={styles.resultDesc} numberOfLines={2}>{current.description}</Text>
-                <View style={styles.metaRow}>
-                  <View style={styles.metaPill}><Wallet color={colors.primary} size={13} /><Text style={styles.metaPillText}>₱{current.price}</Text></View>
-                  <View style={styles.metaPill}><Clock color={colors.primary} size={13} /><Text style={styles.metaPillText}>{current.prepMinutes + current.minutes} min</Text></View>
-                  <View style={styles.metaPill}><Users color={colors.primary} size={13} /><Text style={styles.metaPillText}>{current.servings} pax</Text></View>
-                </View>
+          {!current ? (
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIconWrap}>
+                <Sparkles color={colors.primary} size={28} />
               </View>
-            </Animated.View>
-          </View>
+              <Text style={styles.emptyTitle}>No matching ulam</Text>
+              <Text style={styles.emptyDesc}>
+                Nothing matched your selected categories. Try adjusting your budget, time, serving, or choices.
+              </Text>
+              <Pressable style={styles.emptyBtn} onPress={() => setShowResults(false)} accessibilityRole="button">
+                <Text style={styles.emptyBtnText}>Change filters</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <View style={styles.cardStackArea}>
+                {results[resultIndex + 2] ? (
+                  <View style={[styles.stackCard, styles.stackCardBack2]}>
+                    <Image source={results[resultIndex + 2].image ? { uri: results[resultIndex + 2].image } : DISH_PLACEHOLDER} style={styles.stackImage} contentFit="cover" />
+                  </View>
+                ) : null}
+                {results[resultIndex + 1] ? (
+                  <View style={[styles.stackCard, styles.stackCardBack1]}>
+                    <Image source={results[resultIndex + 1].image ? { uri: results[resultIndex + 1].image } : DISH_PLACEHOLDER} style={styles.stackImage} contentFit="cover" />
+                  </View>
+                ) : null}
 
-          <View style={styles.actionRow}>
-            <Pressable style={[styles.actionBtn, styles.passBtn]} onPress={() => swipe(false)}>
-              <X color="#DC4A4A" size={22} />
-              <Text style={styles.passBtnText}>Pass</Text>
-            </Pressable>
-            <Pressable style={[styles.actionBtn, styles.pickBtn]} onPress={() => swipe(true)}>
-              <Heart color={colors.white} size={20} />
-              <Text style={styles.pickBtnText}>Pick</Text>
-            </Pressable>
-          </View>
-          <Text style={styles.counterText}>{resultIndex + 1} / {results.length}</Text>
+                <Animated.View
+                  {...panResponder.panHandlers}
+                  style={[styles.resultCard, { transform: [{ translateX: cardX }, { rotate: cardRotate }] }]}
+                >
+                  <Image source={current.image ? { uri: current.image } : DISH_PLACEHOLDER} style={styles.resultImage} contentFit="cover" />
+                  <Animated.View style={[styles.badgeLike, { opacity: likeOpacity }]}>
+                    <Text style={styles.badgeLikeText}>PICK</Text>
+                  </Animated.View>
+                  <Animated.View style={[styles.badgePass, { opacity: passOpacity }]}>
+                    <Text style={styles.badgePassText}>PASS</Text>
+                  </Animated.View>
+                  <View style={styles.resultBody}>
+                    <Text style={styles.resultTitle} numberOfLines={2}>{current.title}</Text>
+                    <Text style={styles.resultDesc} numberOfLines={2}>{current.description}</Text>
+                    <View style={styles.metaRow}>
+                      <View style={styles.metaPill}><Wallet color={colors.primary} size={13} /><Text style={styles.metaPillText}>₱{current.price}</Text></View>
+                      <View style={styles.metaPill}><Clock color={colors.primary} size={13} /><Text style={styles.metaPillText}>{current.prepMinutes + current.minutes} min</Text></View>
+                      <View style={styles.metaPill}><Users color={colors.primary} size={13} /><Text style={styles.metaPillText}>{current.servings} pax</Text></View>
+                    </View>
+                  </View>
+                </Animated.View>
+              </View>
+
+              <View style={styles.actionRow}>
+                <Pressable style={[styles.actionBtn, styles.passBtn]} onPress={() => swipe(false)}>
+                  <X color="#DC4A4A" size={22} />
+                  <Text style={styles.passBtnText}>Pass</Text>
+                </Pressable>
+                <Pressable style={[styles.actionBtn, styles.pickBtn]} onPress={() => swipe(true)}>
+                  <Heart color={colors.white} size={20} />
+                  <Text style={styles.pickBtnText}>Pick</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.counterText}>{resultIndex + 1} / {results.length}</Text>
+            </>
+          )}
         </View>
       </SafeAreaView>
     );
@@ -388,6 +430,18 @@ function createStyles(colors: AppColors) {
     popupTitle: { fontSize: 22, fontWeight: "800", color: colors.text },
     closeBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
     popupHint: { fontSize: 12, color: colors.textMuted, marginTop: 4, fontWeight: "600" },
+
+    filterSummary: { flexGrow: 0, marginBottom: 6 },
+    filterSummaryContent: { gap: 8, paddingVertical: 2, paddingRight: 4 },
+    filterPill: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+    filterPillText: { fontSize: 11, fontWeight: "700", color: colors.text },
+
+    emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingBottom: 40 },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+    emptyTitle: { fontSize: 20, fontWeight: "800", color: colors.text, textAlign: "center" },
+    emptyDesc: { fontSize: 13, lineHeight: 20, color: colors.textMuted, textAlign: "center", marginTop: 8, maxWidth: 280 },
+    emptyBtn: { marginTop: 20, minHeight: 46, paddingHorizontal: 20, borderRadius: 14, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
+    emptyBtnText: { color: colors.white, fontSize: 14, fontWeight: "800" },
 
     cardStackArea: { flex: 1, alignItems: "center", justifyContent: "center", marginTop: 8, marginBottom: 8 },
     stackCard: { position: "absolute", width: "90%", height: "84%", borderRadius: 28, overflow: "hidden", backgroundColor: colors.border, borderWidth: 1, borderColor: colors.border },
