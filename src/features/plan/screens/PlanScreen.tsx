@@ -101,100 +101,7 @@ function getCurrentWeekRangeLabel(baseDate = new Date()) {
   return `${formatShortDate(monday)} - ${formatShortDate(sunday)}`;
 }
 
-const WEEK_PLAN_MEAL_TEMPLATES: Record<string, PlannedMeal[]> = {
-  mon: [
-      {
-        id: "mon-breakfast",
-        meal: "Breakfast",
-        title: "Tapsilog",
-        price: 95,
-        prepMinutes: 10,
-        cookMinutes: 15,
-        image:
-          "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=900&q=80",
-        badges: ["In Stock"],
-      },
-      {
-        id: "mon-lunch",
-        meal: "Lunch",
-        title: "Chicken Adobo",
-        price: 180,
-        prepMinutes: 10,
-        cookMinutes: 35,
-        image:
-          "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
-        badges: ["In Stock", "Optional"],
-      },
-      {
-        id: "mon-merienda",
-        meal: "Merienda",
-        title: "",
-        price: 0,
-        prepMinutes: 0,
-        cookMinutes: 0,
-        image: "",
-        badges: [],
-        empty: true,
-      },
-      {
-        id: "mon-dinner",
-        meal: "Dinner",
-        title: "Ginisang Monggo",
-        price: 120,
-        prepMinutes: 10,
-        cookMinutes: 40,
-        image:
-          "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80",
-        badges: ["Needs Kangkong"],
-      },
-  ],
-  tue: [
-      {
-        id: "tue-breakfast",
-        meal: "Breakfast",
-        title: "Champorado",
-        price: 75,
-        prepMinutes: 5,
-        cookMinutes: 20,
-        image:
-          "https://images.unsplash.com/photo-1517673400267-0251440c45dc?auto=format&fit=crop&w=900&q=80",
-        badges: ["In Stock"],
-      },
-      {
-        id: "tue-lunch",
-        meal: "Lunch",
-        title: "Pinakbet",
-        price: 130,
-        prepMinutes: 15,
-        cookMinutes: 30,
-        image:
-          "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80",
-        badges: ["Needs Kangkong", "Optional"],
-      },
-      {
-        id: "tue-merienda",
-        meal: "Merienda",
-        title: "Turon",
-        price: 60,
-        prepMinutes: 10,
-        cookMinutes: 10,
-        image:
-          "https://images.unsplash.com/photo-1505253758473-96b7015fcd40?auto=format&fit=crop&w=900&q=80",
-        badges: ["In Stock"],
-      },
-      {
-        id: "tue-dinner",
-        meal: "Dinner",
-        title: "Tokwat Baboy",
-        price: 145,
-        prepMinutes: 15,
-        cookMinutes: 25,
-        image:
-          "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
-        badges: ["In Stock"],
-      },
-  ],
-};
+const WEEK_PLAN_MEAL_TEMPLATES: Record<string, PlannedMeal[]> = {};
 
 function buildWeekPlans(baseDate = new Date()): DayPlan[] {
   const monday = startOfWeekMonday(baseDate);
@@ -270,7 +177,7 @@ export default function PlanScreen() {
       cookMinutes: 0,
       image: "",
       badges: [] as MealBadge[],
-      empty: meal === "Merienda",
+      empty: true,
     }));
     return base.map((m) => plannedOverrides[`${selectedDay.key}-${m.meal}`] ?? m);
   }, [selectedDay, plannedOverrides]);
@@ -286,7 +193,7 @@ export default function PlanScreen() {
         cookMinutes: 0,
         image: "",
         badges: [] as MealBadge[],
-        empty: meal === "Merienda",
+        empty: true,
       } as PlannedMeal));
 
       const resolved = MEAL_ORDER.map((mealType) => {
