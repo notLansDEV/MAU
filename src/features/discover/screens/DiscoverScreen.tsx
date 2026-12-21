@@ -7,6 +7,7 @@ import {
   loadSettings,
   saveSettings,
 } from "@/features/settings/settingsStore";
+import { isDishExcludedByHealth } from "@/features/settings/healthFilters";
 import { BellRing, ChefHat, Clock, Settings, Package, Search, Users, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -114,18 +115,34 @@ export default function DiscoverScreen() {
   const [weeklyBudget, setWeeklyBudget] = useState(DEFAULT_SETTINGS.weeklyBudget);
   const totalSpent = useMemo(() => entriesStore.get().filter((e) => e.kind === "expense").reduce((sum, e) => sum + e.amount, 0), [entriesStore.get()]);
   const [isSpinning, setIsSpinning] = useState(false);
-  const loadWeeklyBudget = useCallback(async () => {
+  const [healthPrefs, setHealthPrefs] = useState({
+    allergies: DEFAULT_SETTINGS.allergies,
+    lowSodium: DEFAULT_SETTINGS.lowSodium,
+    lowSugar: DEFAULT_SETTINGS.lowSugar,
+    lowPurine: DEFAULT_SETTINGS.lowPurine,
+    lowCholesterol: DEFAULT_SETTINGS.lowCholesterol,
+    strictAllergens: DEFAULT_SETTINGS.strictAllergens,
+  });
+  const loadUserSettings = useCallback(async () => {
     try {
       const settings = await loadSettings();
       setWeeklyBudget(settings.weeklyBudget);
+      setHealthPrefs({
+        allergies: settings.allergies ?? [],
+        lowSodium: settings.lowSodium,
+        lowSugar: settings.lowSugar,
+        lowPurine: settings.lowPurine,
+        lowCholesterol: settings.lowCholesterol,
+        strictAllergens: settings.strictAllergens,
+      });
     } catch (e) {
-      console.warn("Failed to load weekly budget", e);
+      console.warn("Failed to load settings", e);
     }
   }, []);
   useFocusEffect(useCallback(() => {
     void loadDishes();
-    void loadWeeklyBudget();
-  }, [loadDishes, loadWeeklyBudget]));
+    void loadUserSettings();
+  }, [loadDishes, loadUserSettings]));
   const spinValue = useMemo(() => new Animated.Value(0), []);
   const spinRotate = useMemo(
     () =>
@@ -136,10 +153,21 @@ export default function DiscoverScreen() {
     [spinValue],
   );
 
+  const healthyDishes = useMemo(
+    () => allDishes.filter((dish) => !isDishExcludedByHealth(dish, healthPrefs)),
+    [allDishes, healthPrefs]
+  );
+
+  useEffect(() => {
+    if (healthyDishes.length === 0) return;
+    setFeaturedDish((prev) => (healthyDishes.some((d) => d.id === prev?.id) ? prev : healthyDishes[0]));
+    setRandomPick((prev) => (healthyDishes.some((d) => d.id === prev?.id) ? prev : healthyDishes[0]));
+  }, [healthyDishes]);
+
   const filteredDishes = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
-    return allDishes.filter((dish) => {
+    return healthyDishes.filter((dish) => {
       const matchesCategory =
         activeCategory === "All Ulam" || dish.category === activeCategory;
       const matchesQuery =
@@ -149,7 +177,7 @@ export default function DiscoverScreen() {
 
       return matchesCategory && matchesQuery;
     });
-  }, [activeCategory, query, allDishes]);
+  }, [activeCategory, query, healthyDishes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -221,7 +249,7 @@ export default function DiscoverScreen() {
   };
 
   const pickRandomDish = () => {
-    const pool = filteredDishes.length > 0 ? filteredDishes : allDishes;
+    const pool = filteredDishes.length > 0 ? filteredDishes : healthyDishes.length > 0 ? healthyDishes : allDishes;
     const nextDish = pool[Math.floor(Math.random() * pool.length)];
     setFeaturedDish(nextDish);
     setRandomPick(nextDish);
@@ -245,7 +273,7 @@ export default function DiscoverScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
-      const pool = filteredDishes.length > 0 ? filteredDishes : allDishes;
+      const pool = filteredDishes.length > 0 ? filteredDishes : healthyDishes.length > 0 ? healthyDishes : allDishes;
       let nextDish = pool[Math.floor(Math.random() * pool.length)];
       if (pool.length > 1) {
         let attempts = 0;

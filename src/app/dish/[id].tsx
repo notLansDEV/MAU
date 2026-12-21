@@ -27,6 +27,8 @@ import { DISH_PLACEHOLDER } from "@/constants/placeholders";
 import { syncMissingIngredientsToPalengke } from "@/features/pantry/pantryActions";
 import { eq } from "drizzle-orm";
 import { Skeleton } from "@/components/Skeleton";
+import { DEFAULT_SETTINGS, loadSettings } from "@/features/settings/settingsStore";
+import { getDishHealthConflicts, getFlaggedIngredientNames, formatConflictSummary } from "@/features/settings/healthFilters";
 
 type DetailTab = "Ingredients" | "Steps";
 
@@ -48,6 +50,37 @@ export default function DishDetailScreen() {
   const [activeTab, setActiveTab] = useState<DetailTab>("Ingredients");
   const [servings, setServings] = useState(staticDish?.servings ?? 1);
   const insets = useSafeAreaInsets();
+  const [healthPrefs, setHealthPrefs] = useState({
+    allergies: DEFAULT_SETTINGS.allergies,
+    lowSodium: DEFAULT_SETTINGS.lowSodium,
+    lowSugar: DEFAULT_SETTINGS.lowSugar,
+    lowPurine: DEFAULT_SETTINGS.lowPurine,
+    lowCholesterol: DEFAULT_SETTINGS.lowCholesterol,
+    strictAllergens: DEFAULT_SETTINGS.strictAllergens,
+    showIngredientWarnings: DEFAULT_SETTINGS.showIngredientWarnings,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const s = await loadSettings();
+        if (cancelled) return;
+        setHealthPrefs({
+          allergies: s.allergies ?? [],
+          lowSodium: s.lowSodium,
+          lowSugar: s.lowSugar,
+          lowPurine: s.lowPurine,
+          lowCholesterol: s.lowCholesterol,
+          strictAllergens: s.strictAllergens,
+          showIngredientWarnings: s.showIngredientWarnings,
+        });
+      } catch (e) {
+        console.warn("Failed to load health settings", e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +130,14 @@ export default function DishDetailScreen() {
     [dish?.ingredients],
   );
   const canCook = !!dish && missingIngredients.length === 0;
+  const healthConflicts = useMemo(
+    () => (dish ? getDishHealthConflicts(dish, healthPrefs) : []),
+    [dish, healthPrefs]
+  );
+  const flaggedIngredientNames = useMemo(
+    () => (dish ? getFlaggedIngredientNames(dish, healthPrefs) : new Set<string>()),
+    [dish, healthPrefs]
+  );
 
   const handleAddMissingToPalengke = async () => {
     if (!dish) return;
@@ -228,6 +269,15 @@ export default function DishDetailScreen() {
               </View>
             </View>
 
+            {healthConflicts.length > 0 ? (
+              <View style={styles.healthWarning}>
+                <Text style={styles.healthWarningTitle}>Health / Allergy notice</Text>
+                <Text style={styles.healthWarningText}>
+                  {formatConflictSummary(healthConflicts)}. This dish may not match your current health preferences.
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.servingsRow}>
               <View style={styles.servingsLabel}>
                 <Users color={colors.secondary} size={16} />
@@ -297,10 +347,19 @@ export default function DishDetailScreen() {
 
         {activeTab === "Ingredients" ? (
           <View style={styles.listSection}>
-            {dish.ingredients.map((ingredient) => (
-              <View key={ingredient.id} style={styles.ingredientCard}>
+            {dish.ingredients.map((ingredient) => {
+              const isFlagged = flaggedIngredientNames.has(ingredient.name.toLowerCase().trim());
+              return (
+              <View key={ingredient.id} style={[styles.ingredientCard, isFlagged && styles.ingredientCardFlagged]}>
                 <View style={styles.ingredientMain}>
-                  <Text style={styles.ingredientName}>{ingredient.name}</Text>
+                  <View style={styles.ingredientNameRow}>
+                    <Text style={styles.ingredientName}>{ingredient.name}</Text>
+                    {isFlagged ? (
+                      <View style={styles.flaggedPill}>
+                        <Text style={styles.flaggedPillText}>Health flag</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text style={styles.ingredientMeta}>
                     {ingredient.amount}
                     {ingredient.pieces ? ` · ${ingredient.pieces}` : ""}
@@ -323,17 +382,25 @@ export default function DishDetailScreen() {
                   </Text>
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
         ) : (
           <View style={styles.listSection}>
-            {dish.steps.map((step, index) => (
-              <View key={`${dish.id}-step-${index}`} style={styles.stepCard}>
+            {dish.steps.map((step, index) => {
+              const stepHay = step.text.toLowerCase();
+              const stepFlagged =
+                healthPrefs.showIngredientWarnings &&
+                ([...flaggedIngredientNames].some((name) => stepHay.includes(name)) ||
+                  healthConflicts.some((c) => c.matched.some((m) => stepHay.includes(m.toLowerCase()))));
+              return (
+              <View key={`${dish.id}-step-${index}`} style={[styles.stepCard, stepFlagged && styles.stepCardFlagged]}>
                 <View style={styles.stepNumber}>
                   <Text style={styles.stepNumberText}>{index + 1}</Text>
                 </View>
                 <View style={styles.stepBodyWrap}>
                   <Text style={styles.stepText}>{step.text}</Text>
+                  {stepFlagged ? <Text style={styles.flaggedText}>Contains an ingredient flagged by your health settings</Text> : null}
                   {step.durationMinutes ? (
                     <View style={styles.stepDurationPill}>
                       <Clock color={colors.textMuted} size={12} />
@@ -342,7 +409,8 @@ export default function DishDetailScreen() {
                   ) : null}
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -527,6 +595,25 @@ function createStyles(colors: AppColors) {
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
+  healthWarning: {
+    marginTop: 14,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: "#FDBA74",
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
+  healthWarningTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#9A3412",
+  },
+  healthWarningText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#9A3412",
+  },
   tabRow: {
     flexDirection: "row",
     gap: 10,
@@ -568,13 +655,44 @@ function createStyles(colors: AppColors) {
     borderRadius: 14,
     padding: 14,
   },
+  ingredientCardFlagged: {
+    borderColor: "#FDBA74",
+    backgroundColor: "#FFF7ED",
+  },
   ingredientMain: {
     flex: 1,
+  },
+  ingredientNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
   },
   ingredientName: {
     fontSize: 15,
     fontWeight: "700",
     color: colors.text,
+  },
+  flaggedPill: {
+    backgroundColor: "#FFEDD5",
+    borderWidth: 1,
+    borderColor: "#FDBA74",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  flaggedPillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#C2410C",
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+  },
+  flaggedText: {
+    marginTop: 6,
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#C2410C",
   },
   ingredientMeta: {
     fontSize: 13,
@@ -619,6 +737,10 @@ function createStyles(colors: AppColors) {
     borderColor: colors.border,
     borderRadius: 14,
     padding: 14,
+  },
+  stepCardFlagged: {
+    borderColor: "#FDBA74",
+    backgroundColor: "#FFF7ED",
   },
   stepNumber: {
     width: 28,

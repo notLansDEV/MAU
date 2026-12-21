@@ -21,6 +21,8 @@ import { listDishes, listStockItems } from "@/db/repo";
 import { getHiddenBuiltinDishIds } from "@/features/dishes/builtinDishStore";
 import { useTheme } from "@/theme/ThemeProvider";
 import { DISH_PLACEHOLDER } from "@/constants/placeholders";
+import { loadSettings, DEFAULT_SETTINGS } from "@/features/settings/settingsStore";
+import { isDishExcludedByHealth } from "@/features/settings/healthFilters";
 
 type MealChoice = "Breakfast" | "Lunch" | "Merienda" | "Dinner";
 type KarneChoice = "Pork" | "Beef" | "Chicken" | "Fish" | "Seafood";
@@ -66,6 +68,14 @@ export default function UlamPickerScreen() {
   const insets = useSafeAreaInsets();
 
   const [allDishes, setAllDishes] = useState<Dish[]>(DISHES);
+  const [healthPrefs, setHealthPrefs] = useState({
+    allergies: DEFAULT_SETTINGS.allergies,
+    lowSodium: DEFAULT_SETTINGS.lowSodium,
+    lowSugar: DEFAULT_SETTINGS.lowSugar,
+    lowPurine: DEFAULT_SETTINGS.lowPurine,
+    lowCholesterol: DEFAULT_SETTINGS.lowCholesterol,
+    strictAllergens: DEFAULT_SETTINGS.strictAllergens,
+  });
   const [budget, setBudget] = useState<number>(150);
   const [prepTime, setPrepTime] = useState<number>(15);
   const [cookTime, setCookTime] = useState<number>(30);
@@ -90,12 +100,25 @@ export default function UlamPickerScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const [rows, hiddenIds, stockRows] = await Promise.all([listDishes(), getHiddenBuiltinDishIds(), listStockItems()]);
+        const [rows, hiddenIds, stockRows, settings] = await Promise.all([
+          listDishes(),
+          getHiddenBuiltinDishIds(),
+          listStockItems(),
+          loadSettings(),
+        ]);
         if (cancelled) return;
         const pantry = new Set(stockRows.filter((s) => s.status !== "Out of Stock").map((s) => s.name));
         const db = rows.map((r) => mapDishRowToDish(r, pantry));
         const builtin = DISHES.filter((d) => !hiddenIds.includes(d.id)).map((d) => applyPantryToDish(d, pantry));
         setAllDishes([...db, ...builtin]);
+        setHealthPrefs({
+          allergies: settings.allergies ?? [],
+          lowSodium: settings.lowSodium,
+          lowSugar: settings.lowSugar,
+          lowPurine: settings.lowPurine,
+          lowCholesterol: settings.lowCholesterol,
+          strictAllergens: settings.strictAllergens,
+        });
       } catch (e) {
         console.warn("Failed to load dishes for ulam picker", e);
       }
@@ -108,7 +131,8 @@ export default function UlamPickerScreen() {
   };
 
   const findMatches = () => {
-    const filtered = allDishes.filter((dish) => {
+    const healthy = allDishes.filter((dish) => !isDishExcludedByHealth(dish, healthPrefs));
+    const filtered = healthy.filter((dish) => {
       if (dish.price > budget) return false;
       if (dish.prepMinutes > prepTime) return false;
       if (dish.minutes > cookTime) return false;
@@ -121,7 +145,7 @@ export default function UlamPickerScreen() {
       return true;
     });
 
-    const ranked = (filtered.length > 0 ? filtered : allDishes).sort((a, b) => {
+    const ranked = (filtered.length > 0 ? filtered : healthy.length > 0 ? healthy : allDishes).sort((a, b) => {
       const aScore = (a.price <= budget ? 2 : 0) + (a.minutes <= cookTime ? 1 : 0) + (a.prepMinutes <= prepTime ? 1 : 0);
       const bScore = (b.price <= budget ? 2 : 0) + (b.minutes <= cookTime ? 1 : 0) + (b.prepMinutes <= prepTime ? 1 : 0);
       return bScore - aScore;

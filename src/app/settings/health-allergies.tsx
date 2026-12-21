@@ -320,28 +320,28 @@ export default function HealthAllergiesScreen() {
         <Text style={styles.sectionTitle}>Health Conditions &amp; Guide</Text>
         <View style={styles.card}>
           <RadioRow
-            title="Low sodium / high blood"
+            title="Low Sodium / High Blood"
             description="Flag salty sauces, patis, and processed meats."
             checked={settings.lowSodium}
             onPress={() => update("lowSodium", !settings.lowSodium)}
           />
           <View style={styles.divider} />
           <RadioRow
-            title="Low sugar / diabetic-friendly"
+            title="Low Sugar / Diabetic-Friendly"
             description="Prioritize balanced, low-glycemic ulam."
             checked={settings.lowSugar}
             onPress={() => update("lowSugar", !settings.lowSugar)}
           />
           <View style={styles.divider} />
           <RadioRow
-            title="Low purine / uric acid"
+            title="Low Purine / Uric Acid"
             description="Avoid organ meats, sardinas, and rich broths."
             checked={settings.lowPurine}
             onPress={() => update("lowPurine", !settings.lowPurine)}
           />
           <View style={styles.divider} />
           <RadioRow
-            title="Low cholesterol / heart-healthy"
+            title="Low Cholesterol / Heart-Healthy"
             description="Prefer fish, lean cuts, and steamed dishes."
             checked={settings.lowCholesterol}
             onPress={() => update("lowCholesterol", !settings.lowCholesterol)}
